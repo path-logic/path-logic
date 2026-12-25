@@ -239,4 +239,61 @@ describe('MobileTransactionEntrySheetComponent', () => {
             []
         );
     });
+
+    it('preserves newly typed string payee, checkNumber, linkedTransferId, and handles negative split totals', async () => {
+        component.setMode('expense');
+        component.handleSplitsSaved({
+            splits: [
+                { id: 's1', amount: -3000, categoryId: 'cat-groceries', memo: '' },
+                { id: 's2', amount: -2000, categoryId: 'cat-groceries', memo: '' }
+            ],
+            newTotal: -5000
+        });
+        expect(component.amountString()).toBe('50.00');
+        expect(component.amountCents()).toBe(5000);
+
+        component.onPayeeSelected('Brand New Cafe');
+        expect(component.isFormValid()).toBe(true);
+
+        await component.save();
+        expect(mockLedgerStore.applyReconciliationBatch).toHaveBeenCalledWith(
+            [],
+            [
+                expect.objectContaining({
+                    payee: 'Brand New Cafe',
+                    totalAmount: -5000
+                })
+            ],
+            []
+        );
+
+        // Editing preserves checkNumber and linkedTransferId
+        const existingTx = {
+            id: 'tx-edit-check',
+            accountId: 'acc-1',
+            date: '2026-08-15',
+            payee: 'Landlord',
+            payeeId: 'payee-1',
+            memo: 'Rent',
+            totalAmount: -120000,
+            status: TransactionStatus.Cleared,
+            splits: [{ id: 's-1', amount: -120000, categoryId: 'cat-groceries', memo: '' }],
+            checkNumber: '1042',
+            linkedTransferId: 'xfer-99',
+            importHash: 'h-1',
+            createdAt: '2026-08-15T00:00:00Z',
+            updatedAt: '2026-08-15T00:00:00Z'
+        };
+        fixture.componentRef.setInput('transaction', existingTx as any);
+        fixture.detectChanges();
+
+        await component.save();
+        expect(mockLedgerStore.updateTransaction).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'tx-edit-check',
+                checkNumber: '1042',
+                linkedTransferId: 'xfer-99'
+            })
+        );
+    });
 });

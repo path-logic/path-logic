@@ -22,7 +22,8 @@ import {
     RecurringEngine,
     ScheduleType,
     TransactionStatus,
-    detectRecurringPatterns
+    detectRecurringPatterns,
+    getLocalIsoDate
 } from '@core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -103,11 +104,27 @@ export class RecurringDashboardComponent implements OnDestroy {
     readonly detectedPatterns = signal<Array<IDetectedPattern>>([]);
     readonly skippedPatternPayees = signal<Set<string>>(new Set());
 
-    readonly clearedBalance = computed(() =>
-        this.transactions()
-            .filter(tx => tx.status === TransactionStatus.Cleared)
-            .reduce((sum, tx) => sum + tx.totalAmount, 0)
-    );
+    readonly clearedBalance = computed(() => {
+        const activeAccounts = this.accounts().filter(a => !a.deletedAt);
+        const deletedAccountIds = new Set(
+            this.accounts()
+                .filter(a => !!a.deletedAt)
+                .map(a => a.id)
+        );
+        const openingTotal = activeAccounts.reduce(
+            (sum, acc) => sum + (acc.openingBalance ?? 0),
+            0
+        );
+        const txTotal = this.transactions()
+            .filter(
+                tx =>
+                    !deletedAccountIds.has(tx.accountId) &&
+                    (tx.status === TransactionStatus.Cleared ||
+                        tx.status === TransactionStatus.Reconciled)
+            )
+            .reduce((sum, tx) => sum + tx.totalAmount, 0);
+        return openingTotal + txTotal;
+    });
 
     readonly activeSchedulesCount = computed(() => this.schedules().filter(s => s.isActive).length);
 
@@ -133,7 +150,7 @@ export class RecurringDashboardComponent implements OnDestroy {
             list = list.filter(
                 s =>
                     s.isActive &&
-                    (s.nextDueDate === date ||
+                    (s.nextDueDate?.slice(0, 10) === date ||
                         RecurringEngine.isDueOnDate(s, date as ISODateString))
             );
         }
@@ -186,7 +203,7 @@ export class RecurringDashboardComponent implements OnDestroy {
         const startDate = new Date(base);
         startDate.setDate(base.getDate() + diffToMonday);
 
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getLocalIsoDate();
         const days: Array<ICalendarDayView> = [];
 
         let runningBalance = this.clearedBalance();
@@ -197,24 +214,27 @@ export class RecurringDashboardComponent implements OnDestroy {
         for (let i = 0; i < 14; i++) {
             const current = new Date(startDate);
             current.setDate(startDate.getDate() + i);
-            const dateStr = current.toISOString().slice(0, 10);
+            const dateStr = getLocalIsoDate(current);
 
             // Find pending transactions on this date
             const dayPending = allTransactions
-                .filter(tx => tx.status === TransactionStatus.Pending && tx.date === dateStr)
+                .filter(
+                    tx =>
+                        tx.status === TransactionStatus.Pending && tx.date?.slice(0, 10) === dateStr
+                )
                 .reduce((sum, tx) => sum + tx.totalAmount, 0);
 
             // Find scheduled items due on this date (including recurring intervals)
             const daySchedules = allSchedules.filter(
                 s =>
                     s.isActive &&
-                    (s.nextDueDate === dateStr ||
+                    (s.nextDueDate?.slice(0, 10) === dateStr ||
                         RecurringEngine.isDueOnDate(s, dateStr as ISODateString))
             );
             const daySchedAmount = daySchedules.reduce((sum, s) => {
-                const isCredit =
-                    s.type === ScheduleType.Deposit || s.type === ScheduleType.Paycheck;
-                return sum + (isCredit ? s.amount : -s.amount);
+                const signedAmount =
+                    s.type === ScheduleType.Debit ? -Math.abs(s.amount) : Math.abs(s.amount);
+                return sum + signedAmount;
             }, 0);
 
             const startOfDayBalance = runningBalance;
@@ -280,6 +300,10 @@ export class RecurringDashboardComponent implements OnDestroy {
         return Money.formatCurrency(amount);
     }
 
+    formatAbsCurrency(amount: number): string {
+        return Money.formatCurrency(Math.abs(amount));
+    }
+
     formatConfidence(confidence: number): string {
         return Math.round(confidence * 100) + '%';
     }
@@ -321,7 +345,11 @@ export class RecurringDashboardComponent implements OnDestroy {
 
     // Actions
     openNew(): void {
-        const today = new Date().toISOString().slice(0, 10) as ISODateString;
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            void this.router.navigate(['/recurring/new']);
+            return;
+        }
+        const today = getLocalIsoDate();
         this.selectedSchedule.set({
             type: ScheduleType.Debit,
             frequency: Frequency.Monthly,
@@ -337,8 +365,11 @@ export class RecurringDashboardComponent implements OnDestroy {
     }
 
     openNewForSelectedDate(): void {
-        const date = (this.selectedDate() ||
-            new Date().toISOString().slice(0, 10)) as ISODateString;
+        const date = (this.selectedDate() || getLocalIsoDate()) as ISODateString;
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            void this.router.navigate(['/recurring/new'], { queryParams: { date } });
+            return;
+        }
         this.selectedSchedule.set({
             type: ScheduleType.Debit,
             frequency: Frequency.Monthly,
@@ -354,10 +385,6 @@ export class RecurringDashboardComponent implements OnDestroy {
     }
 
     runAnalysis(): void {
-        if (!this.geminiService.hasKey()) {
-            this.isAiExplanationOpen.set(true);
-            return;
-        }
         this.executePatternDetection();
     }
 
@@ -375,22 +402,23 @@ export class RecurringDashboardComponent implements OnDestroy {
     }
 
     acceptPattern(pattern: IDetectedPattern): void {
-        const today = new Date().toISOString().slice(0, 10) as ISODateString;
+        const today = getLocalIsoDate();
+        const absAmount = Math.abs(Math.round(pattern.suggestedAmount));
         const prefilled: Partial<IRecurringSchedule> = {
             accountId: pattern.accountId,
             payee: pattern.payee,
-            amount: Math.round(pattern.suggestedAmount),
+            amount: absAmount,
             type: pattern.suggestedAmount < 0 ? ScheduleType.Debit : ScheduleType.Deposit,
             frequency: pattern.suggestedFrequency,
             startDate: today,
             nextDueDate: today,
             splits:
                 pattern.mostRecentSplits.length > 0
-                    ? pattern.mostRecentSplits
+                    ? pattern.mostRecentSplits.map(s => ({ ...s, amount: Math.abs(s.amount) }))
                     : [
                           {
                               id: `split-det-${Date.now()}`,
-                              amount: Math.round(pattern.suggestedAmount),
+                              amount: absAmount,
                               memo: '',
                               categoryId: KnownCategory.Uncategorized
                           }
@@ -413,7 +441,11 @@ export class RecurringDashboardComponent implements OnDestroy {
     }
 
     editSchedule(schedule: IRecurringSchedule): void {
-        this.selectedSchedule.set({ ...schedule });
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            void this.router.navigate(['/recurring', schedule.id, 'edit']);
+            return;
+        }
+        this.selectedSchedule.set({ ...schedule, amount: Math.abs(schedule.amount) });
         this.isDialogVisible.set(true);
     }
 
@@ -428,34 +460,47 @@ export class RecurringDashboardComponent implements OnDestroy {
      */
     async postSchedule(schedule: IRecurringSchedule): Promise<void> {
         const now = new Date().toISOString();
-        const today = now.split('T')[0] as ISODateString;
+        const today = getLocalIsoDate();
+        const dueDate = (schedule.nextDueDate?.slice(0, 10) || today) as ISODateString;
+        const signedAmount =
+            schedule.type === ScheduleType.Debit
+                ? -Math.abs(schedule.amount)
+                : Math.abs(schedule.amount);
 
         // Get or create a payee record for this schedule
         const payee = await this.ledgerStore.getOrCreatePayee(schedule.payee);
+
+        let splits =
+            schedule.splits.length > 0
+                ? schedule.splits.map(s => ({ ...s }))
+                : [
+                      {
+                          id: `split-sched-${schedule.id}-${Date.now()}`,
+                          amount: signedAmount,
+                          memo: schedule.memo,
+                          categoryId: KnownCategory.Uncategorized
+                      }
+                  ];
+
+        // Ensure splits sum matches signedAmount sign (positive-magnitude schedules -> signed splits)
+        const splitSum = splits.reduce((sum, s) => sum + s.amount, 0);
+        if (splitSum === -signedAmount && signedAmount !== 0) {
+            splits = splits.map(s => ({ ...s, amount: -s.amount }));
+        }
 
         // Build a real transaction from the schedule
         const tx: ITransaction = {
             id: `tx-sched-${schedule.id}-${Date.now()}`,
             accountId: schedule.accountId,
             payeeId: payee.id,
-            date: schedule.nextDueDate,
+            date: dueDate,
             payee: schedule.payee,
             memo: schedule.memo,
-            totalAmount: schedule.amount,
+            totalAmount: signedAmount,
             status: TransactionStatus.Pending,
             checkNumber: null,
-            importHash: `sched-${schedule.id}-${schedule.nextDueDate}`,
-            splits:
-                schedule.splits.length > 0
-                    ? schedule.splits
-                    : [
-                          {
-                              id: `split-sched-${schedule.id}-${Date.now()}`,
-                              amount: schedule.amount,
-                              memo: schedule.memo,
-                              categoryId: KnownCategory.Uncategorized
-                          }
-                      ],
+            importHash: `sched-${schedule.id}-${dueDate}`,
+            splits,
             createdAt: now as ISODateString,
             updatedAt: now as ISODateString
         };
@@ -466,11 +511,12 @@ export class RecurringDashboardComponent implements OnDestroy {
         const nextDueDate = RecurringEngine.calculateNextDueDate(
             schedule.startDate,
             schedule.frequency,
-            schedule.nextDueDate
+            dueDate
         );
 
         const updatedSchedule: IRecurringSchedule = {
             ...schedule,
+            amount: Math.abs(schedule.amount),
             lastOccurredDate: today,
             nextDueDate
         };
@@ -480,13 +526,24 @@ export class RecurringDashboardComponent implements OnDestroy {
 
     handleSave(schedule: IRecurringSchedule | Partial<IRecurringSchedule>): void {
         const sched = { ...schedule };
-        if (sched.nextDueDate && typeof sched.nextDueDate === 'object') {
-            sched.nextDueDate = (sched.nextDueDate as Date)
-                .toISOString()
-                .slice(0, 10) as ISODateString;
+        if (sched.amount !== undefined) {
+            sched.amount = Math.abs(Math.round(sched.amount));
         }
-        if (sched.startDate && typeof sched.startDate === 'object') {
-            sched.startDate = (sched.startDate as Date).toISOString().slice(0, 10) as ISODateString;
+        if (sched.nextDueDate) {
+            sched.nextDueDate = (
+                typeof sched.nextDueDate === 'object'
+                    ? getLocalIsoDate(sched.nextDueDate as Date)
+                    : String(sched.nextDueDate).slice(0, 10)
+            ) as ISODateString;
+        }
+        if (sched.startDate) {
+            sched.startDate = (
+                typeof sched.startDate === 'object'
+                    ? getLocalIsoDate(sched.startDate as Date)
+                    : String(sched.startDate).slice(0, 10)
+            ) as ISODateString;
+        } else if (sched.nextDueDate) {
+            sched.startDate = sched.nextDueDate;
         }
         if (sched.id) {
             void this.ledgerStore.updateSchedule(sched as IRecurringSchedule);

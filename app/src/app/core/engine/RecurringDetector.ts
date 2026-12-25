@@ -50,9 +50,11 @@ interface IFrequencyBucket {
 
 const FREQUENCY_BUCKETS: Array<IFrequencyBucket> = [
     { frequency: Frequency.Weekly, center: 7, tolerance: 2 },
-    { frequency: Frequency.Biweekly, center: 14, tolerance: 3 },
-    { frequency: Frequency.EveryFourWeeks, center: 28, tolerance: 3 },
+    { frequency: Frequency.Biweekly, center: 14, tolerance: 1.5 },
+    { frequency: Frequency.TwiceAMonth, center: 15.5, tolerance: 1.5 },
+    { frequency: Frequency.EveryFourWeeks, center: 28, tolerance: 2 },
     { frequency: Frequency.Monthly, center: 30, tolerance: 5 },
+    { frequency: Frequency.Bimonthly, center: 61, tolerance: 7 },
     { frequency: Frequency.Quarterly, center: 91, tolerance: 12 },
     { frequency: Frequency.Yearly, center: 365, tolerance: 20 }
 ];
@@ -67,9 +69,11 @@ function median(values: Array<number>): number {
     if (values.length === 0) return 0;
     const sorted = [...values].sort((a, b) => a - b);
     const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 !== 0
-        ? (sorted[mid] ?? 0)
-        : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+    const raw =
+        sorted.length % 2 !== 0
+            ? (sorted[mid] ?? 0)
+            : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+    return Math.round(raw);
 }
 
 function stddev(values: Array<number>, mean: number): number {
@@ -85,12 +89,14 @@ function daysBetween(dateA: string, dateB: string): number {
 }
 
 function classifyFrequency(medianDays: number): Frequency | null {
+    let best: { frequency: Frequency; distance: number } | null = null;
     for (const bucket of FREQUENCY_BUCKETS) {
-        if (Math.abs(medianDays - bucket.center) <= bucket.tolerance) {
-            return bucket.frequency;
+        const distance = Math.abs(medianDays - bucket.center);
+        if (distance <= bucket.tolerance && (!best || distance < best.distance)) {
+            best = { frequency: bucket.frequency, distance };
         }
     }
-    return null;
+    return best ? best.frequency : null;
 }
 
 /**

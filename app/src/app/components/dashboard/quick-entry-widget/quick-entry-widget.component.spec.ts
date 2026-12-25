@@ -26,11 +26,19 @@ describe('QuickEntryWidgetComponent', () => {
         { id: 'payee-1', name: 'Netflix' },
         { id: 'payee-2', name: 'Whole Foods' }
     ]);
+    const mockCategories = signal([
+        { id: 'cat-groceries', name: 'Groceries', parentId: null, isActive: true }
+    ]);
 
     beforeEach(async () => {
         const mockStore = {
             accounts: mockAccounts,
             payees: mockPayees,
+            categories: mockCategories,
+            getOrCreatePayee: vi.fn().mockImplementation(async (name: string) => ({
+                id: `payee-${name.toLowerCase().replace(/\s+/g, '-')}`,
+                name
+            })),
             addTransaction: vi.fn().mockResolvedValue(undefined)
         };
 
@@ -167,6 +175,45 @@ describe('QuickEntryWidgetComponent', () => {
                 accountId: 'acc-mort',
                 payee: 'Chase Home Lending',
                 totalAmount: 64920
+            })
+        );
+    });
+
+    it('accepts an IPayee object from payee-autocomplete without crashing and resolves categoryId', async () => {
+        component.selectedAccountId.set('acc-1');
+        component.onPayeeChange({
+            id: 'payee-2',
+            name: 'Whole Foods',
+            address: null,
+            city: null,
+            state: null,
+            zipCode: null,
+            latitude: null,
+            longitude: null,
+            website: null,
+            phone: null,
+            notes: null,
+            defaultCategoryId: null,
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z'
+        });
+        component.category.set('Groceries');
+        component.amountString.set('32.00');
+        component.isExpense.set(true);
+
+        await component.saveTransaction();
+
+        expect(ledgerStore.getOrCreatePayee).toHaveBeenCalledWith('Whole Foods');
+        expect(ledgerStore.addTransaction).toHaveBeenCalledWith(
+            expect.objectContaining({
+                payee: 'Whole Foods',
+                totalAmount: -3200,
+                splits: [
+                    expect.objectContaining({
+                        categoryId: 'cat-groceries',
+                        amount: -3200
+                    })
+                ]
             })
         );
     });

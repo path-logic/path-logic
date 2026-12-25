@@ -11,8 +11,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { type ITransaction, Money, TransactionStatus } from '@core';
+import { type IAccount, type ITransaction, Money, TransactionStatus } from '@core';
 import { filter } from 'rxjs';
+
+import { environment } from '../../../../environments/environment';
 
 import { AiAssistantService } from '../../../services/ai-assistant/ai-assistant.service';
 import { AuthService } from '../../../services/auth/auth.service';
@@ -58,6 +60,7 @@ export class SidebarNavComponent {
 
     readonly isCollapsed = signal<boolean>(false);
     readonly showUserMenu = signal<boolean>(false);
+    readonly isProduction = environment.production;
 
     readonly navItems = new Array<ISidebarNavItem>(
         { name: 'Overview', href: '/', icon: 'pi-objects-column' } satisfies ISidebarNavItem,
@@ -89,17 +92,28 @@ export class SidebarNavComponent {
     );
 
     readonly netBalance = computed((): number => {
+        const accounts: Array<IAccount> =
+            typeof this.ledgerStore.accounts === 'function' ? this.ledgerStore.accounts() : [];
+        const activeAccounts = accounts.filter(a => !a.deletedAt);
+        const deletedIds = new Set(accounts.filter(a => !!a.deletedAt).map(a => a.id));
+        const openingTotal = activeAccounts.reduce(
+            (sum: number, acc: IAccount): number => sum + (acc.openingBalance ?? 0),
+            0
+        );
         const txs: Array<ITransaction> =
             typeof this.ledgerStore.transactions === 'function'
                 ? this.ledgerStore.transactions()
                 : [];
-        const cleared: number = txs
-            .filter((tx: ITransaction): boolean => tx.status === TransactionStatus.Cleared)
+        const txTotal: number = txs
+            .filter(
+                (tx: ITransaction): boolean =>
+                    !deletedIds.has(tx.accountId) &&
+                    (tx.status === TransactionStatus.Cleared ||
+                        tx.status === TransactionStatus.Pending ||
+                        tx.status === TransactionStatus.Reconciled)
+            )
             .reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
-        const pending: number = txs
-            .filter((tx: ITransaction): boolean => tx.status === TransactionStatus.Pending)
-            .reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
-        return cleared + pending;
+        return openingTotal + txTotal;
     });
 
     readonly formattedNetBalance = computed((): string => Money.formatCurrency(this.netBalance()));

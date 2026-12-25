@@ -29,6 +29,8 @@ export type WorkerInboundMessage =
           items: Array<string>;
           categories: Array<{ id: string; name: string; parentId: string | null }>;
           apiKey: string;
+          provider?: string;
+          model?: string;
       }
     | {
           type: 'cancel';

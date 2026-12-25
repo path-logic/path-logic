@@ -119,6 +119,10 @@ describe('AccountLedgerComponent', () => {
 
     beforeEach(async () => {
         vi.clearAllMocks();
+        mockLedgerStore.accounts.set(mockAccounts);
+        mockLedgerStore.transactions.set(mockTransactions);
+        mockLedgerStore.isInitialized.set(true);
+        mockLedgerStore.isLoading.set(false);
 
         await TestBed.configureTestingModule({
             imports: [AccountLedgerComponent],
@@ -285,5 +289,14 @@ describe('AccountLedgerComponent', () => {
         // Opening -32290000 + 46524 + 46679 = -32196797 (NOT +93203!)
         expect(component.clearedBalance()).toBe(-32196797);
         expect(component.getAccountBalance('acc-mort')).toBe(-32196797);
+    });
+
+    it('computes pendingBalance from unfiltered account transactions and renders p-toast', () => {
+        component.setStatusFilter('cleared');
+        fixture.detectChanges();
+
+        // tx-2 (-550) is Pending; pendingBalance must stay -550 even when filtered to Cleared
+        expect(component.pendingBalance()).toBe(-550);
+        expect(fixture.nativeElement.querySelector('p-toast')).toBeTruthy();
     });
 });

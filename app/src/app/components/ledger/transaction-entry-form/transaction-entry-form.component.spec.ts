@@ -549,4 +549,30 @@ describe('TransactionEntryFormComponent', () => {
             'Payment from Checking'
         );
     });
+
+    it('keeps manualSplits balanced with totalAmount when total is edited after configuring splits', async () => {
+        component.mode.set('expense');
+        component.selectedPayee.set('Costco');
+        component.handleSplitsSaved({
+            splits: [
+                { id: 'sp-1', amount: -6000, categoryId: 'cat-1', memo: 'Food' },
+                { id: 'sp-2', amount: -4000, categoryId: 'cat-2', memo: 'Supplies' }
+            ],
+            newTotal: -10000
+        });
+
+        // User edits total amount from $100 to $125 without reopening split dialog
+        component.entryAmount.set(12500);
+        expect(component.areSplitsUnbalanced()).toBe(true);
+
+        await component.submit();
+
+        expect(mockLedgerStore.applyReconciliationBatch).toHaveBeenCalled();
+        const submittedBatch = mockLedgerStore.applyReconciliationBatch.mock
+            .calls[0]?.[1] as Array<ITransaction>;
+        const submittedTx = submittedBatch?.[0];
+        expect(submittedTx?.totalAmount).toBe(-12500);
+        const splitSum = submittedTx?.splits.reduce((s, sp) => s + sp.amount, 0);
+        expect(splitSum).toBe(-12500);
+    });
 });

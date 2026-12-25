@@ -334,4 +334,63 @@ describe('CashflowProjection', () => {
         expect(jan15?.items.length).toBe(1);
         expect(feb15?.items.length).toBe(0);
     });
+
+    it('should include past-dated pending transactions in day-0 starting balance', () => {
+        const startDate: ISODateString = '2026-01-10';
+        const inputs: IProjectionInputs = {
+            clearedBalance: 100000,
+            pendingTransactions: [
+                {
+                    id: 'p-past',
+                    accountId: 'acc1',
+                    payee: 'Unposted Check',
+                    totalAmount: -25000,
+                    date: '2026-01-05',
+                    status: TransactionStatus.Pending,
+                    splits: [],
+                    payeeId: 'p1',
+                    memo: '',
+                    checkNumber: null,
+                    importHash: '',
+                    createdAt: '',
+                    updatedAt: ''
+                }
+            ],
+            recurringSchedules: []
+        };
+
+        const result = generateProjection(startDate, 3, inputs);
+        expect(result[0]?.projectedBalance).toBe(75000);
+    });
+
+    it('should subtract positive-magnitude Debit schedules and add Deposit schedules', () => {
+        const startDate: ISODateString = '2026-01-01';
+        const inputs: IProjectionInputs = {
+            clearedBalance: 100000,
+            pendingTransactions: [],
+            recurringSchedules: [
+                {
+                    id: 'pos-debit',
+                    accountId: 'acc1',
+                    payee: 'Internet',
+                    amount: 8000, // Positive magnitude stored for Debit
+                    type: ScheduleType.Debit,
+                    frequency: Frequency.Monthly,
+                    startDate: '2026-01-01',
+                    endDate: null,
+                    nextDueDate: '2026-01-01',
+                    paymentMethod: PaymentMethod.DirectDebit,
+                    lastOccurredDate: null,
+                    splits: [],
+                    memo: '',
+                    autoPost: true,
+                    isActive: true
+                }
+            ]
+        };
+
+        const result = generateProjection(startDate, 2, inputs);
+        expect(result[0]?.delta).toBe(-8000);
+        expect(result[0]?.projectedBalance).toBe(92000);
+    });
 });

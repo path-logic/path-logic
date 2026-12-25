@@ -23,7 +23,7 @@ import type {
     ISplit,
     ITransaction
 } from '../../../core';
-import { Money, TransactionStatus, TypeGuards, type Cents } from '../../../core';
+import { getLocalIsoDate, Money, TransactionStatus, TypeGuards, type Cents } from '../../../core';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
 import { SplitEntryDialogComponent } from '../split-entry-dialog/split-entry-dialog.component';
@@ -63,10 +63,10 @@ export class MobileTransactionEntrySheetComponent {
     // State signals
     readonly mode = signal<EntryMode>('expense');
     readonly amountString = signal<string>('0.00');
-    readonly selectedPayee = signal<IPayee | null>(null);
+    readonly selectedPayee = signal<string | IPayee | null>(null);
     readonly selectedCategory = signal<ICategory | null>(null);
     readonly transferToAccountId = signal<string>('');
-    readonly entryDate = signal<string>(new Date().toISOString().split('T')[0] || '');
+    readonly entryDate = signal<string>(getLocalIsoDate());
     readonly entryMemo = signal<string>('');
     readonly manualSplits = signal<Array<ISplit>>([]);
     readonly isSplitDialogOpen = signal<boolean>(false);
@@ -143,7 +143,9 @@ export class MobileTransactionEntrySheetComponent {
 
                 if (tx.payeeId) {
                     const p = this.payees().find(payee => payee.id === tx.payeeId);
-                    this.selectedPayee.set(p || null);
+                    this.selectedPayee.set(p || tx.payee || null);
+                } else if (tx.payee) {
+                    this.selectedPayee.set(tx.payee);
                 }
             }
         });
@@ -192,9 +194,14 @@ export class MobileTransactionEntrySheetComponent {
         this.amountString.set('0.00');
     }
 
-    onPayeeSelected(payee: IPayee | null): void {
+    onPayeeSelected(payee: string | IPayee | null): void {
         this.selectedPayee.set(payee);
-        if (payee?.defaultCategoryId && !this.selectedCategory()) {
+        if (
+            payee &&
+            typeof payee === 'object' &&
+            payee.defaultCategoryId &&
+            !this.selectedCategory()
+        ) {
             const cat = this.categories().find(c => c.id === payee.defaultCategoryId);
             if (cat) {
                 this.selectedCategory.set(cat);
@@ -232,7 +239,7 @@ export class MobileTransactionEntrySheetComponent {
     handleSplitsSaved(event: { splits: Array<ISplit>; newTotal?: number }): void {
         this.manualSplits.set(event.splits);
         if (event.newTotal !== undefined) {
-            this.amountString.set(Money.centsToDollars(event.newTotal).toFixed(2));
+            this.amountString.set(Math.abs(Money.centsToDollars(event.newTotal)).toFixed(2));
         }
         this.isSplitDialogOpen.set(false);
     }
@@ -245,10 +252,11 @@ export class MobileTransactionEntrySheetComponent {
             return !!this.transferToAccountId() && this.transferToAccountId() !== this.accountId();
         }
 
+        const rawPayee = this.selectedPayee();
+        const hasPayee = typeof rawPayee === 'string' ? rawPayee.trim().length > 0 : !!rawPayee;
+
         // For expense/deposit, need at least payee or category or splits
-        return (
-            !!this.selectedPayee() || !!this.selectedCategory() || this.manualSplits().length > 0
-        );
+        return hasPayee || !!this.selectedCategory() || this.manualSplits().length > 0;
     }
 
     async save(): Promise<void> {
@@ -336,21 +344,48 @@ export class MobileTransactionEntrySheetComponent {
                       }
                   ];
 
-        const payeeName =
-            this.selectedPayee()?.name ||
-            (this.mode() === 'transfer' ? 'Transfer' : 'Unspecified Payee');
+        const rawPayee = this.selectedPayee();
+        let payeeName = this.mode() === 'transfer' ? 'Transfer' : 'Unspecified Payee';
+        let payeeId = existing?.payeeId || 'payee-generic';
+
+        if (typeof rawPayee === 'string' && rawPayee.trim().length > 0) {
+            const trimmed = rawPayee.trim();
+            if (typeof this.ledgerStore.getOrCreatePayee === 'function') {
+                const created = await this.ledgerStore.getOrCreatePayee(trimmed);
+                payeeName = created.name;
+                payeeId = created.id;
+            } else {
+                payeeName = trimmed;
+            }
+        } else if (rawPayee && typeof rawPayee === 'object') {
+            if ('isNew' in rawPayee && (rawPayee as IPayee & { isNew?: boolean }).isNew) {
+                if (typeof this.ledgerStore.getOrCreatePayee === 'function') {
+                    const created = await this.ledgerStore.getOrCreatePayee(rawPayee.name.trim());
+                    payeeName = created.name;
+                    payeeId = created.id;
+                } else {
+                    payeeName = rawPayee.name.trim();
+                }
+            } else {
+                payeeName = rawPayee.name;
+                payeeId = rawPayee.id;
+            }
+        } else if (existing?.payee) {
+            payeeName = existing.payee;
+        }
 
         const tx: ITransaction = {
             id: newTxId,
             accountId: this.accountId(),
-            date: (this.entryDate() || now.split('T')[0]) as ISODateString,
+            date: (this.entryDate() || getLocalIsoDate()) as ISODateString,
             payee: payeeName,
-            payeeId: this.selectedPayee()?.id || 'payee-generic',
+            payeeId,
             memo: this.entryMemo() || '',
             totalAmount,
             status: existing ? existing.status : TransactionStatus.Cleared,
             splits,
-            checkNumber: null,
+            checkNumber: existing ? existing.checkNumber : null,
+            ...(existing?.linkedTransferId ? { linkedTransferId: existing.linkedTransferId } : {}),
             importHash: existing ? existing.importHash : `manual-${newTxId}`,
             createdAt: existing ? existing.createdAt : now,
             updatedAt: now

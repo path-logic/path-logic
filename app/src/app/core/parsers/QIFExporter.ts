@@ -1,5 +1,7 @@
 import type { IAccount, ITransaction } from '../domain/types';
-import { AccountType } from '../domain/types';
+import { AccountType, TransactionStatus } from '../domain/types';
+
+export type CategoryNameMap = Map<string, string> | Record<string, string>;
 
 /**
  * QIFExporter handles serializing ledger data back into Quicken Interchange Format.
@@ -8,8 +10,14 @@ import { AccountType } from '../domain/types';
 export const QIFExporter = {
     /**
      * Exports an account and its transactions to QIF format.
+     * Optionally accepts a categoryMap (ID -> Name) so human-readable category names
+     * are emitted instead of raw internal IDs.
      */
-    exportAccount: (account: IAccount, transactions: Array<ITransaction>): string => {
+    exportAccount: (
+        account: IAccount,
+        transactions: Array<ITransaction>,
+        categoryMap?: CategoryNameMap
+    ): string => {
         const lines: Array<string> = [];
 
         // 1. Account Header
@@ -25,6 +33,12 @@ export const QIFExporter = {
         for (const tx of transactions) {
             lines.push(`D${formatDate(tx.date)}`);
             lines.push(`T${(tx.totalAmount / 100).toFixed(2)}`);
+
+            const clearedCode = mapClearedStatus(tx.status);
+            if (clearedCode) {
+                lines.push(`C${clearedCode}`);
+            }
+
             lines.push(`P${tx.payee}`);
 
             if (tx.memo) {
@@ -38,13 +52,13 @@ export const QIFExporter = {
             // Splits
             if (tx.splits.length > 1) {
                 for (const split of tx.splits) {
-                    lines.push(`S${split.categoryId || ''}`);
+                    lines.push(`S${resolveCategoryName(split.categoryId, categoryMap)}`);
                     lines.push(`E${split.memo || ''}`);
                     lines.push(`$${(split.amount / 100).toFixed(2)}`);
                 }
             } else if (tx.splits[0]) {
                 // Single category
-                lines.push(`L${tx.splits[0].categoryId || ''}`);
+                lines.push(`L${resolveCategoryName(tx.splits[0].categoryId, categoryMap)}`);
             }
 
             lines.push('^');
@@ -53,6 +67,30 @@ export const QIFExporter = {
         return lines.join('\n');
     }
 };
+
+function resolveCategoryName(
+    categoryId: string | null | undefined,
+    categoryMap?: CategoryNameMap
+): string {
+    if (!categoryId) return '';
+    if (!categoryMap) return categoryId;
+    if (categoryMap instanceof Map) {
+        return categoryMap.get(categoryId) ?? categoryId;
+    }
+    return categoryMap[categoryId] ?? categoryId;
+}
+
+function mapClearedStatus(status: TransactionStatus): string | null {
+    switch (status) {
+        case TransactionStatus.Reconciled:
+            return 'R';
+        case TransactionStatus.Cleared:
+            return '*';
+        case TransactionStatus.Pending:
+        default:
+            return null;
+    }
+}
 
 /**
  * Maps Path Logic AccountType to QIF !Type
@@ -66,6 +104,11 @@ function mapAccountType(type: AccountType): string {
             return 'CCard';
         case AccountType.Cash:
             return 'Cash';
+        case AccountType.Mortgage:
+            return 'Mort';
+        case AccountType.AutoLoan:
+        case AccountType.PersonalLoan:
+            return 'Oth L';
         default:
             return 'Bank';
     }
@@ -75,6 +118,7 @@ function mapAccountType(type: AccountType): string {
  * Formats ISO date to QIF date (M/D/YYYY)
  */
 function formatDate(isoDate: string): string {
-    const [year, month, day] = isoDate.split('-');
+    const clean = isoDate.slice(0, 10);
+    const [year, month, day] = clean.split('-');
     return `${parseInt(month ?? '1', 10)}/${parseInt(day ?? '1', 10)}/${year}`;
 }

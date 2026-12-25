@@ -131,9 +131,11 @@ export class ProjectionChartComponent {
         if (dataArr.length === 0) return '';
         const end: IProjectionDataPoint | undefined = dataArr[dataArr.length - 1];
         if (!end) return '';
-        return new Date(end.date).toLocaleDateString(undefined, {
+        const normalized = end.date.slice(0, 10);
+        return new Date(`${normalized}T00:00:00Z`).toLocaleDateString(undefined, {
             month: 'short',
-            day: 'numeric'
+            day: 'numeric',
+            timeZone: 'UTC'
         });
     });
 }

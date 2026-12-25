@@ -11,7 +11,7 @@ import type {
     ISplit,
     ITransaction
 } from '../../core/domain/types';
-import { QifClearedStatus, TransactionStatus } from '../../core/domain/types';
+import { PaymentMethod, QifClearedStatus, TransactionStatus } from '../../core/domain/types';
 import { generateImportHash } from '../../core/engine/hashing';
 import {
     MNYParser,
@@ -307,14 +307,25 @@ export class MnyMigrationService {
             const currentOptions: IMnyMigrationOptions = this.options();
             const now: ISODateString = new Date().toISOString() as ISODateString;
 
+            // Prepare AI enhancements BEFORE resetting workspace so failures never wipe existing DB
+            if (currentOptions.aiEnhancePayees && this.aiEnhancer) {
+                this.currentTable.set('Preparing AI Payee & Category Enhancements...');
+                await this.aiEnhancer.enhanceAll(result.payees, result.categories, result.accounts);
+            }
+
             // Step 1: Ensure SQLite database is initialized, or clean slate if 'replace' mode selected
             if (currentOptions.mode === MnyMigrationMode.ReplaceWorkspace) {
                 this.currentTable.set('Resetting Workspace...');
                 let preservedSettings: Record<string, string> = {};
-                try {
-                    preservedSettings = getAllUserSettings();
-                } catch {
-                    // Ignore if DB was not initialized before reset
+                if (getDb()) {
+                    try {
+                        preservedSettings = getAllUserSettings();
+                    } catch (settingsErr) {
+                        console.warn(
+                            '[MnyMigration] Failed to snapshot user settings:',
+                            settingsErr
+                        );
+                    }
                 }
                 resetDatabase();
                 await initDatabase();
@@ -322,8 +333,11 @@ export class MnyMigrationService {
                     if (key !== 'primary_account_id') {
                         try {
                             setUserSetting(key, value);
-                        } catch {
-                            // Ignore individual setting restore failure
+                        } catch (restoreErr) {
+                            console.warn(
+                                `[MnyMigration] Failed to restore setting "${key}":`,
+                                restoreErr
+                            );
                         }
                     }
                 }
@@ -745,7 +759,9 @@ export class MnyMigrationService {
                 const resolvedStatus: TransactionStatus = currentOptions.preserveClearedStatus
                     ? mnyTx.clearedStatus === QifClearedStatus.Reconciled
                         ? TransactionStatus.Reconciled
-                        : TransactionStatus.Cleared
+                        : mnyTx.clearedStatus === QifClearedStatus.Cleared
+                          ? TransactionStatus.Cleared
+                          : TransactionStatus.Pending
                     : TransactionStatus.Pending;
 
                 const tx: ITransaction = {
@@ -789,7 +805,11 @@ export class MnyMigrationService {
                 let existingSchedules: Array<IRecurringSchedule> = [];
                 try {
                     existingSchedules = getAllRecurringSchedules();
-                } catch {
+                } catch (schedReadErr) {
+                    console.warn(
+                        '[MnyMigration] Could not read existing recurring schedules:',
+                        schedReadErr
+                    );
                     existingSchedules = [];
                 }
                 const existingScheduleKeys: Set<string> = new Set<string>(
@@ -847,17 +867,22 @@ export class MnyMigrationService {
                         id: scheduleId,
                         accountId: mappedAcct.id,
                         payee: resolvedPayee,
-                        amount: sched.amount,
+                        amount: Math.abs(sched.amount),
                         type: sched.type,
                         frequency: sched.frequency,
                         paymentMethod: sched.paymentMethod,
-                        startDate: sched.startDate,
-                        endDate: sched.endDate,
-                        nextDueDate: sched.nextDueDate,
+                        startDate: sched.startDate.slice(0, 10) as ISODateString,
+                        endDate: sched.endDate
+                            ? (sched.endDate.slice(0, 10) as ISODateString)
+                            : null,
+                        nextDueDate: sched.nextDueDate.slice(0, 10) as ISODateString,
                         lastOccurredDate: null,
                         splits: scheduleSplits,
                         memo: sched.memo ?? '',
-                        autoPost: sched.paymentMethodLabel === 'Auto Enter',
+                        autoPost:
+                            sched.paymentMethod === PaymentMethod.DirectDebit ||
+                            sched.paymentMethod === PaymentMethod.DirectDeposit ||
+                            sched.paymentMethodLabel === 'Auto Enter',
                         isActive: true
                     };
                     try {
@@ -888,6 +913,7 @@ export class MnyMigrationService {
                         txByAcct.set(t.accountId, [t]);
                     }
                 }
+                let anyAccountUpdated = false;
                 for (const acct of allAccountsAfterCommit) {
                     const acctTxs = txByAcct.get(acct.id);
                     if (!acctTxs || acctTxs.length === 0) continue;
@@ -903,14 +929,26 @@ export class MnyMigrationService {
                         (sum: number, t: ITransaction): number => sum + t.totalAmount,
                         0
                     );
+                    const nextCleared = opening + clearedDelta;
+                    const nextPending = opening + pendingDelta;
+                    // Avoid redundant updateAccount calls (which recreate loan_details rows)
+                    if (
+                        nextCleared === acct.clearedBalance &&
+                        nextPending === acct.pendingBalance
+                    ) {
+                        continue;
+                    }
                     updateAccount({
                         ...acct,
-                        clearedBalance: opening + clearedDelta,
-                        pendingBalance: opening + pendingDelta,
+                        clearedBalance: nextCleared,
+                        pendingBalance: nextPending,
                         updatedAt: now
                     });
+                    anyAccountUpdated = true;
                 }
-                allAccountsAfterCommit = getAllAccounts();
+                if (anyAccountUpdated) {
+                    allAccountsAfterCommit = getAllAccounts();
+                }
             }
 
             // Refresh all LedgerStore signals and commit snapshot
@@ -920,8 +958,11 @@ export class MnyMigrationService {
             this.ledgerStore.transactions.set(allTransactionsAfterCommit);
             try {
                 this.ledgerStore.schedules.set(getAllRecurringSchedules());
-            } catch {
-                // Ignore if schedules table query unsupported in test mock
+            } catch (schedSyncErr) {
+                console.warn(
+                    '[MnyMigration] Failed to sync recurring schedules into store:',
+                    schedSyncErr
+                );
             }
             await this.ledgerStore.commitToLocal();
             this.ledgerStore.isDirty.set(true);

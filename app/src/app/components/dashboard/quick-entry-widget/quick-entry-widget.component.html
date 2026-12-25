@@ -169,7 +169,7 @@
                         inputId="quick-entry-payee"
                         name="payee"
                         [ngModel]="payee()"
-                        (ngModelChange)="payee.set($event)"
+                        (ngModelChange)="onPayeeChange($event)"
                         placeholder="e.g. Netflix, Trader Joe's"
                         (keyup.enter)="saveTransaction()"
                     ></payee-autocomplete>

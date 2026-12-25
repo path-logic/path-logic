@@ -133,4 +133,48 @@ describe('TransactionTableComponent', () => {
         expect(component.formatRunningBalance(rows[0]!.runningBalance)).toBe('$322,434.76');
         expect(component.formatRunningBalance(rows[1]!.runningBalance)).toBe('$321,967.97');
     });
+
+    it('anchors window to latest transaction date for historical accounts older than 6 months', () => {
+        const historicalTxs: Array<any> = [
+            {
+                id: 'old-1',
+                accountId: 'acc-hist',
+                date: '2022-05-01',
+                payee: 'Old Vendor',
+                totalAmount: -5000,
+                status: 'reconciled',
+                splits: []
+            },
+            {
+                id: 'old-2',
+                accountId: 'acc-hist',
+                date: '2022-06-15',
+                payee: 'Old Vendor 2',
+                totalAmount: -3000,
+                status: 'reconciled',
+                splits: []
+            }
+        ];
+
+        fixture.componentRef.setInput('data', historicalTxs);
+        fixture.detectChanges();
+
+        expect(component.windowedData().length).toBe(2);
+    });
+
+    it('does not revert Reconciled status when toggleTransactionStatus is called', async () => {
+        const reconciledTx: any = {
+            id: 'tx-rec',
+            accountId: 'acc-1',
+            date: '2026-08-01',
+            payee: 'Locked Tx',
+            totalAmount: -1000,
+            status: 'reconciled',
+            splits: []
+        };
+
+        await component.toggleTransactionStatus(reconciledTx);
+        // Should be a no-op and not throw or change status
+        expect(reconciledTx.status).toBe('reconciled');
+    });
 });

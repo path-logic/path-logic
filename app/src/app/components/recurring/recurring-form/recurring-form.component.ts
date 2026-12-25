@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { FormsModule } from '@angular/forms';
 import {
     Frequency,
+    getLocalIsoDate,
     type IRecurringSchedule,
     type ISplit,
     PaymentMethod,
@@ -66,17 +67,25 @@ export class RecurringPaymentFormComponent {
 
     handleSave(): void {
         const sched = { ...this.schedule };
-        if (sched.nextDueDate && typeof sched.nextDueDate === 'object') {
-            const d = sched.nextDueDate as Date;
-            sched.nextDueDate = d.toISOString().slice(0, 10);
+        if (sched.amount !== undefined) {
+            sched.amount = Math.abs(Math.round(sched.amount));
+            this.schedule.amount = sched.amount;
+        }
+        if (sched.nextDueDate) {
+            sched.nextDueDate =
+                typeof sched.nextDueDate === 'object'
+                    ? getLocalIsoDate(sched.nextDueDate as Date)
+                    : String(sched.nextDueDate).slice(0, 10);
             this.schedule.nextDueDate = sched.nextDueDate;
         }
-        if (sched.startDate && typeof sched.startDate === 'object') {
-            const d = sched.startDate as Date;
-            sched.startDate = d.toISOString().slice(0, 10);
+        if (sched.startDate) {
+            sched.startDate =
+                typeof sched.startDate === 'object'
+                    ? getLocalIsoDate(sched.startDate as Date)
+                    : String(sched.startDate).slice(0, 10);
             this.schedule.startDate = sched.startDate;
         }
-        this.saved.emit(this.schedule);
+        this.saved.emit(sched);
     }
 
     handleCancel(): void {

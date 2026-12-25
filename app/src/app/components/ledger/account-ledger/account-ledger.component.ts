@@ -24,6 +24,7 @@ import {
     resolveImportTransactionStatus
 } from '@core';
 import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 
 import type { IAccount } from '@core';
 import { AiAutoCategorizeService } from '../../../services/ai-auto-categorize/ai-auto-categorize.service';
@@ -54,6 +55,7 @@ import { TransactionTableComponent } from '../transaction-table/transaction-tabl
         CommonModule,
         FormsModule,
         RouterLink,
+        ToastModule,
         AccountDropdownComponent,
         TransactionTableComponent,
         TransactionEntryFormComponent,
@@ -189,11 +191,14 @@ export class AccountLedgerComponent implements OnInit, OnDestroy {
         return Money.formatCurrency(bal);
     });
 
-    readonly pendingBalance = computed(() =>
-        this.filteredTransactions()
+    readonly pendingBalance = computed(() => {
+        const accId = this.activeAccount()?.id ?? this.activeAccountId();
+        const allTxs = this.transactions();
+        const acctTxs = accId ? allTxs.filter(tx => tx.accountId === accId) : allTxs;
+        return acctTxs
             .filter(tx => tx.status === TransactionStatus.Pending)
-            .reduce((sum, tx) => sum + tx.totalAmount, 0)
-    );
+            .reduce((sum, tx) => sum + tx.totalAmount, 0);
+    });
 
     readonly hasUncategorizedTransactions = computed(() => {
         return this.filteredTransactions().some(tx =>
@@ -252,15 +257,17 @@ export class AccountLedgerComponent implements OnInit, OnDestroy {
     readonly isMediumOrLarge = signal<boolean>(
         typeof window !== 'undefined' ? window.innerWidth >= 768 : true
     );
+    private readonly handleWindowResize = (): void => {
+        if (typeof window !== 'undefined') {
+            this.isMediumOrLarge.set(window.innerWidth >= 768);
+        }
+    };
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     constructor() {
         if (typeof window !== 'undefined') {
-            const updateViewport = (): void => {
-                this.isMediumOrLarge.set(window.innerWidth >= 768);
-            };
-            window.addEventListener('resize', updateViewport, { passive: true });
+            window.addEventListener('resize', this.handleWindowResize, { passive: true });
         }
 
         // Open the appropriate dialog when import finishes
@@ -323,6 +330,9 @@ export class AccountLedgerComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('resize', this.handleWindowResize);
+        }
         this.sidebarContext.clearContext();
         this.importService.reset();
     }
