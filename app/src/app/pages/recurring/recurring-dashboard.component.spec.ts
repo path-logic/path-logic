@@ -173,12 +173,12 @@ describe('RecurringDashboardComponent', () => {
         expect(component.activeFilter()).toBe('due-soon');
     });
 
-    it('should launch AI explanation dialog when AI key is missing', () => {
+    it('should run local pattern detection even when AI key is missing', () => {
         mockGemini.hasKey.mockReturnValue(false);
         component.runAnalysis();
 
-        expect(component.isAiExplanationOpen()).toBe(true);
-        expect(component.isAnalyzeOpen()).toBe(false);
+        expect(component.isAiExplanationOpen()).toBe(false);
+        expect(component.isAnalyzeOpen()).toBe(true);
     });
 
     it('should transition to offline detection when handleRunOfflinePatterns() is called', () => {
@@ -227,7 +227,8 @@ describe('RecurringDashboardComponent', () => {
         expect(component.isAnalyzeOpen()).toBe(false);
         expect(component.isDialogVisible()).toBe(true);
         expect(component.selectedSchedule().payee).toBe('Netflix');
-        expect(component.selectedSchedule().amount).toBe(-1599);
+        expect(component.selectedSchedule().type).toBe(ScheduleType.Debit);
+        expect(component.selectedSchedule().amount).toBe(1599);
     });
 
     it('should skip pattern and remove it from visiblePatterns', () => {
@@ -373,5 +374,77 @@ describe('RecurringDashboardComponent', () => {
 
         expect(mockLedgerStore.removeSchedule).toHaveBeenCalledWith('sched-1');
         expect(component.isDialogVisible()).toBe(false);
+    });
+
+    it('should include Reconciled transactions and account openingBalance in clearedBalance', () => {
+        mockAccounts.set([
+            {
+                id: 'acc-1',
+                name: 'Main Checking',
+                type: AccountType.Checking,
+                institutionName: 'Chase',
+                openingBalance: 100000,
+                clearedBalance: 100000,
+                pendingBalance: 100000,
+                isActive: true,
+                deletedAt: null,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z'
+            }
+        ]);
+        mockTransactions.set([
+            {
+                id: 'tx-c',
+                accountId: 'acc-1',
+                payeeId: 'p-1',
+                date: '2026-08-20',
+                payee: 'Cleared Tx',
+                memo: '',
+                totalAmount: -15000,
+                status: TransactionStatus.Cleared,
+                checkNumber: null,
+                importHash: 'h-c',
+                splits: [],
+                createdAt: '2026-08-20T00:00:00.000Z',
+                updatedAt: '2026-08-20T00:00:00.000Z'
+            },
+            {
+                id: 'tx-r',
+                accountId: 'acc-1',
+                payeeId: 'p-2',
+                date: '2026-08-21',
+                payee: 'Reconciled Tx',
+                memo: '',
+                totalAmount: 50000,
+                status: TransactionStatus.Reconciled,
+                checkNumber: null,
+                importHash: 'h-r',
+                splits: [],
+                createdAt: '2026-08-21T00:00:00.000Z',
+                updatedAt: '2026-08-21T00:00:00.000Z'
+            }
+        ]);
+
+        // 100000 opening - 15000 cleared + 50000 reconciled = 135000
+        expect(component.clearedBalance()).toBe(135000);
+    });
+
+    it('should post Debit schedule with negative transaction amount and advance nextDueDate', async () => {
+        const debitSched = mockSchedules()[0]!;
+        await component.postSchedule(debitSched);
+
+        expect(mockLedgerStore.addTransaction).toHaveBeenCalledWith(
+            expect.objectContaining({
+                payee: 'Electric Utility',
+                totalAmount: -15000,
+                splits: [expect.objectContaining({ amount: -15000 })]
+            })
+        );
+        expect(mockLedgerStore.updateSchedule).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'sched-1',
+                amount: 15000
+            })
+        );
     });
 });

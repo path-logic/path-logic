@@ -81,6 +81,7 @@ export class AiAutoCategorizeService {
                 message: 'All transactions already categorized'
             });
             this.status.set('completed');
+            this.releaseExtendedTimeout();
             return;
         }
 
@@ -94,10 +95,18 @@ export class AiAutoCategorizeService {
         // 3. Dispatch to Web Worker or inline fallback
         const categories = this.ledgerStore.categories();
         const apiKey = this.geminiService.apiKey();
+        const provider =
+            typeof this.geminiService.selectedProvider === 'function'
+                ? this.geminiService.selectedProvider()
+                : 'gemini';
+        const model =
+            typeof this.geminiService.selectedModel === 'function'
+                ? this.geminiService.selectedModel()
+                : 'gemini-2.5-flash';
 
         if (typeof Worker !== 'undefined') {
             try {
-                this.runInWorker(itemsToMap, categories, apiKey);
+                this.runInWorker(itemsToMap, categories, apiKey, provider, model);
                 return;
             } catch {
                 // Fall through to inline if worker creation fails
@@ -181,6 +190,11 @@ export class AiAutoCategorizeService {
         const now: ISODateString = new Date().toISOString() as ISODateString;
 
         for (const tx of txs) {
+            // Do not overwrite individual splits on multi-split transactions
+            if (tx.splits.length > 1) {
+                continue;
+            }
+
             let matchedCatId: string | undefined;
 
             // Check payee match
@@ -263,7 +277,13 @@ export class AiAutoCategorizeService {
         return Array.from(unknowns);
     }
 
-    private runInWorker(items: Array<string>, categories: Array<ICategory>, apiKey: string): void {
+    private runInWorker(
+        items: Array<string>,
+        categories: Array<ICategory>,
+        apiKey: string,
+        provider: string,
+        model: string
+    ): void {
         this.worker = new Worker(
             new URL('../../workers/ai-auto-categorize.worker', import.meta.url),
             {
@@ -286,10 +306,12 @@ export class AiAutoCategorizeService {
                     this.status.set('completed');
                     this.progress.update(p => ({ ...p, pct: 100 }));
                     this.cleanupWorker();
+                    this.releaseExtendedTimeout();
                 } else if (msg.type === 'error') {
                     this.error.set({ message: msg.message, isQuota: msg.isQuota });
                     this.status.set('error');
                     this.cleanupWorker();
+                    this.releaseExtendedTimeout();
                 }
             });
         };
@@ -299,6 +321,7 @@ export class AiAutoCategorizeService {
                 this.error.set({ message: err.message || 'Worker error', isQuota: false });
                 this.status.set('error');
                 this.cleanupWorker();
+                this.releaseExtendedTimeout();
             });
         };
 
@@ -306,7 +329,9 @@ export class AiAutoCategorizeService {
             type: 'start',
             items,
             categories: categories.map(c => ({ id: c.id, name: c.name, parentId: c.parentId })),
-            apiKey
+            apiKey,
+            provider,
+            model
         });
     }
 
@@ -322,48 +347,51 @@ export class AiAutoCategorizeService {
             message: 'Running instant local heuristics...'
         });
 
-        const heuristicMatches = matchUnknowns(items, categories);
-        const suggs: Array<IAiCategorySuggestion> = [];
-        const remaining: Array<string> = [];
+        try {
+            const heuristicMatches = matchUnknowns(items, categories);
+            const suggs: Array<IAiCategorySuggestion> = [];
+            const remaining: Array<string> = [];
 
-        for (const item of items) {
-            const matchId = heuristicMatches[item];
-            if (matchId) {
-                suggs.push({
-                    unknownCategory: item,
-                    matchedCategoryId: matchId,
-                    confidence: 'high',
-                    source: 'heuristic'
-                });
-            } else {
-                remaining.push(item);
+            for (const item of items) {
+                const matchId = heuristicMatches[item];
+                if (matchId) {
+                    suggs.push({
+                        unknownCategory: item,
+                        matchedCategoryId: matchId,
+                        confidence: 'high',
+                        source: 'heuristic'
+                    });
+                } else {
+                    remaining.push(item);
+                }
             }
-        }
 
-        const heuristicCount = suggs.length;
-        this.progress.set({
-            pct: Math.max(Math.round((heuristicCount / total) * 100), 20),
-            processed: heuristicCount,
-            total,
-            message: `Matched ${heuristicCount} of ${total} via heuristics`
-        });
+            const heuristicCount = suggs.length;
+            this.progress.set({
+                pct: Math.max(Math.round((heuristicCount / total) * 100), 20),
+                processed: heuristicCount,
+                total,
+                message: `Matched ${heuristicCount} of ${total} via heuristics`
+            });
 
-        // Phase 2: If remaining and has key, run AI
-        if (
-            remaining.length > 0 &&
-            this.geminiService.hasKey() &&
-            !this.abortController.signal.aborted
-        ) {
-            try {
-                this.progress.set({
-                    pct: 60,
-                    processed: heuristicCount,
-                    total,
-                    message: `AI analyzing ${remaining.length} remaining items...`
-                });
+            // Phase 2: If remaining and has key, run AI
+            if (
+                remaining.length > 0 &&
+                this.geminiService.hasKey() &&
+                !this.abortController.signal.aborted
+            ) {
+                try {
+                    this.progress.set({
+                        pct: 60,
+                        processed: heuristicCount,
+                        total,
+                        message: `AI analyzing ${remaining.length} remaining items...`
+                    });
 
-                const categoriesContext = categories.map(c => `${c.name} [ID: ${c.id}]`).join('\n');
-                const prompt = `
+                    const categoriesContext = categories
+                        .map(c => `${c.name} [ID: ${c.id}]`)
+                        .join('\n');
+                    const prompt = `
 Financial Auto-Categorizer.
 Categories:
 ${categoriesContext}
@@ -383,41 +411,52 @@ Respond ONLY with JSON:
   ]
 }
 `;
-                const rawResp = await this.geminiService.generateContent(prompt);
-                const cleanJson = rawResp.replace(/```json|```/g, '').trim();
-                const parsed = JSON.parse(cleanJson);
+                    const rawResp = await this.geminiService.generateContent(prompt);
+                    const cleanJson = rawResp.replace(/```json|```/g, '').trim();
+                    const parsed = JSON.parse(cleanJson);
 
-                if (parsed && Array.isArray(parsed.mappings)) {
-                    for (const item of parsed.mappings) {
-                        const raw = item.unknownCategory;
-                        if (!raw) continue;
-                        suggs.push({
-                            unknownCategory: raw,
-                            matchedCategoryId: item.matchedCategoryId || null,
-                            suggestedNewCategory: item.suggestedNewCategory || null,
-                            confidence: item.matchedCategoryId ? 'high' : 'medium',
-                            source: 'ai'
-                        });
+                    if (parsed && Array.isArray(parsed.mappings)) {
+                        for (const item of parsed.mappings) {
+                            const raw = item.unknownCategory;
+                            if (!raw) continue;
+                            suggs.push({
+                                unknownCategory: raw,
+                                matchedCategoryId: item.matchedCategoryId || null,
+                                suggestedNewCategory: item.suggestedNewCategory || null,
+                                confidence: item.matchedCategoryId ? 'high' : 'medium',
+                                source: 'ai'
+                            });
+                        }
                     }
+                } catch (err: unknown) {
+                    const message = err instanceof Error ? err.message : String(err);
+                    const isQuota =
+                        message.includes('429') || message.toLowerCase().includes('quota');
+                    this.error.set({
+                        message: message || 'AI generation failed',
+                        isQuota
+                    });
                 }
-            } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : String(err);
-                const isQuota = message.includes('429') || message.toLowerCase().includes('quota');
-                this.error.set({
-                    message: message || 'AI generation failed',
-                    isQuota
-                });
             }
-        }
 
-        this.suggestions.set(suggs);
-        this.progress.set({
-            pct: 100,
-            processed: suggs.length,
-            total,
-            message: 'Auto-categorization complete!'
-        });
-        this.status.set(this.error() && suggs.length === 0 ? 'error' : 'completed');
+            this.suggestions.set(suggs);
+            this.progress.set({
+                pct: 100,
+                processed: suggs.length,
+                total,
+                message: 'Auto-categorization complete!'
+            });
+            this.status.set(this.error() && suggs.length === 0 ? 'error' : 'completed');
+        } finally {
+            this.releaseExtendedTimeout();
+        }
+    }
+
+    private releaseExtendedTimeout(): void {
+        if (this.timeoutReleaseFn) {
+            this.timeoutReleaseFn();
+            this.timeoutReleaseFn = null;
+        }
     }
 
     private cleanupWorker(): void {
@@ -433,9 +472,6 @@ Respond ONLY with JSON:
             this.abortController.abort();
             this.abortController = null;
         }
-        if (this.timeoutReleaseFn) {
-            this.timeoutReleaseFn();
-            this.timeoutReleaseFn = null;
-        }
+        this.releaseExtendedTimeout();
     }
 }

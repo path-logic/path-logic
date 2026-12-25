@@ -12,8 +12,95 @@ import type {
 
 let isCancelled = false;
 
+class WorkerApiError extends Error {
+    constructor(
+        message: string,
+        readonly isQuota: boolean
+    ) {
+        super(message);
+        this.name = 'WorkerApiError';
+    }
+}
+
 function post(msg: WorkerOutboundMessage): void {
     self.postMessage(msg);
+}
+
+async function callProviderLlm(
+    provider: string,
+    model: string,
+    apiKey: string,
+    prompt: string
+): Promise<string> {
+    if (provider === 'anthropic') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': apiKey,
+                'anthropic-version': '2023-06-01',
+                'anthropic-dangerous-direct-browser-access': 'true'
+            },
+            body: JSON.stringify({
+                model: model || 'claude-sonnet-4-20250514',
+                max_tokens: 2048,
+                messages: [{ role: 'user', content: prompt }]
+            })
+        });
+        if (!res.ok) {
+            const errText = await res.text().catch(() => '');
+            const isQuota = res.status === 429 || errText.toLowerCase().includes('quota');
+            throw new WorkerApiError(`AI request failed (${res.status}): ${errText}`, isQuota);
+        }
+        const data = await res.json();
+        return data?.content?.[0]?.text ?? '';
+    }
+
+    if (provider === 'openai') {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+                model: model || 'gpt-4o-mini',
+                messages: [{ role: 'user', content: prompt }],
+                response_format: { type: 'json_object' }
+            })
+        });
+        if (!res.ok) {
+            const errText = await res.text().catch(() => '');
+            const isQuota = res.status === 429 || errText.toLowerCase().includes('quota');
+            throw new WorkerApiError(`AI request failed (${res.status}): ${errText}`, isQuota);
+        }
+        const data = await res.json();
+        return data?.choices?.[0]?.message?.content ?? '';
+    }
+
+    // Default: Gemini (key in header, not query param)
+    const activeModel = model || 'gemini-2.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+        })
+    });
+
+    if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        const isQuota = res.status === 429 || errText.toLowerCase().includes('quota');
+        throw new WorkerApiError(`AI request failed (${res.status}): ${errText}`, isQuota);
+    }
+
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
 self.onmessage = async (event: MessageEvent<WorkerInboundMessage>): Promise<void> => {
@@ -27,7 +114,7 @@ self.onmessage = async (event: MessageEvent<WorkerInboundMessage>): Promise<void
     if (msg.type !== 'start') return;
 
     isCancelled = false;
-    const { items, categories, apiKey } = msg;
+    const { items, categories, apiKey, provider = 'gemini', model = 'gemini-2.5-flash' } = msg;
 
     try {
         const total = items.length;
@@ -135,24 +222,7 @@ Respond ONLY with JSON:
 }
 `;
 
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: { responseMimeType: 'application/json' }
-                    })
-                });
-
-                if (!res.ok) {
-                    const errText = await res.text().catch(() => '');
-                    const isQuota = res.status === 429 || errText.toLowerCase().includes('quota');
-                    throw { message: `AI request failed (${res.status}): ${errText}`, isQuota };
-                }
-
-                const data = await res.json();
-                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+                const rawText = await callProviderLlm(provider, model, apiKey, prompt);
                 const cleanJson = rawText.replace(/```json|```/g, '').trim();
                 const parsed = JSON.parse(cleanJson);
                 return { chunk, parsed };
@@ -197,10 +267,7 @@ Respond ONLY with JSON:
     } catch (err: unknown) {
         if (!isCancelled) {
             const message = err instanceof Error ? err.message : String(err);
-            const isQuota =
-                typeof err === 'object' && err !== null && 'isQuota' in err
-                    ? Boolean((err as { isQuota: boolean }).isQuota)
-                    : false;
+            const isQuota = err instanceof WorkerApiError ? err.isQuota : false;
             post({
                 type: 'error',
                 message: message || 'Worker auto-categorization failed',

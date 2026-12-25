@@ -1,4 +1,10 @@
-import type { Cents, IRecurringSchedule, ISODateString, ITransaction } from '../domain/types';
+import {
+    ScheduleType,
+    type Cents,
+    type IRecurringSchedule,
+    type ISODateString,
+    type ITransaction
+} from '../domain/types';
 import { RecurringEngine } from './RecurringEngine';
 
 export enum ProjectedItemType {
@@ -37,18 +43,27 @@ export function generateProjection(
     inputs: IProjectionInputs
 ): CashflowProjection {
     const { clearedBalance, pendingTransactions, recurringSchedules }: IProjectionInputs = inputs;
+    const normalizedStart = startDate.slice(0, 10);
 
     const projection: CashflowProjection = new Array<IProjectionDataPoint>();
     let runningBalance: Cents = clearedBalance;
 
+    // Include past-dated pending transactions (tx.date < startDate) in the starting balance
+    for (const tx of pendingTransactions) {
+        const txDate = tx.date.slice(0, 10);
+        if (txDate < normalizedStart) {
+            runningBalance += tx.totalAmount;
+        }
+    }
+
     for (let i: number = 0; i < days; i++) {
-        const currentDate: ISODateString = addDays(startDate, i);
+        const currentDate: ISODateString = addDays(normalizedStart, i);
         const items: Array<IProjectedItem> = new Array<IProjectedItem>();
         let dailyDelta: Cents = 0;
 
         // 1. Add pending transactions due on this date
         for (const tx of pendingTransactions) {
-            if (tx.date === currentDate) {
+            if (tx.date.slice(0, 10) === currentDate) {
                 dailyDelta += tx.totalAmount;
                 items.push({
                     type: ProjectedItemType.Pending,
@@ -62,11 +77,15 @@ export function generateProjection(
         // 2. Add recurring items due on this date
         for (const schedule of recurringSchedules) {
             if (RecurringEngine.isDueOnDate(schedule, currentDate)) {
-                dailyDelta += schedule.amount;
+                const signedAmount: Cents =
+                    schedule.type === ScheduleType.Debit
+                        ? -Math.abs(schedule.amount)
+                        : Math.abs(schedule.amount);
+                dailyDelta += signedAmount;
                 items.push({
                     type: ProjectedItemType.Recurring,
                     description: schedule.payee,
-                    amount: schedule.amount,
+                    amount: signedAmount,
                     sourceId: schedule.id
                 } satisfies IProjectedItem);
             }
@@ -85,7 +104,7 @@ export function generateProjection(
     return projection;
 }
 
-// === Helper Functions (Mocked/Simplified for now) ===
+// === Helper Functions ===
 
 function addDays(date: string, days: number): string {
     const d: Date = new Date(date + 'T00:00:00Z');

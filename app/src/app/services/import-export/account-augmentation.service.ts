@@ -6,7 +6,7 @@ import {
     type Signal,
     type WritableSignal
 } from '@angular/core';
-import { TypeGuards } from '../../core';
+import { getLocalIsoDate, TypeGuards } from '../../core';
 import {
     AccountType,
     QifClearedStatus,
@@ -22,6 +22,7 @@ import type { IMnyAccount, IMnyParseResult, IMnyTransaction } from '../../core/p
 import {
     getAllAccounts,
     getAllTransactions,
+    getDb,
     insertTransactions,
     updateAccount
 } from '../../lib/storage/SQLiteAdapter';
@@ -282,7 +283,7 @@ export class AccountAugmentationService {
             }
         }
 
-        const referenceDate = globalMaxDate ?? new Date().toISOString().slice(0, 10);
+        const referenceDate = globalMaxDate ?? getLocalIsoDate();
 
         // Pre-build initial assessments
         for (const acct of parseResult.accounts) {
@@ -443,7 +444,7 @@ export class AccountAugmentationService {
             }
         }
 
-        const referenceDate = globalMaxDate ?? new Date().toISOString().slice(0, 10);
+        const referenceDate = globalMaxDate ?? getLocalIsoDate();
         const assessments: Array<IAccountAiAssessment> = [];
         const assessmentById = new Map<string, IAccountAiAssessment>();
 
@@ -582,8 +583,7 @@ export class AccountAugmentationService {
                     }
                 );
 
-                const firstDate =
-                    candidates[0]?.date ?? (new Date().toISOString().slice(0, 10) as ISODateString);
+                const firstDate = candidates[0]?.date ?? getLocalIsoDate();
                 const lastDate = candidates[candidates.length - 1]?.date ?? firstDate;
                 const totalAugmentedAmount = candidates.reduce(
                     (sum, c) => sum + c.augmentedAmount,
@@ -1039,10 +1039,16 @@ export class AccountAugmentationService {
         }
 
         if (allNewTransactions.length > 0) {
-            try {
-                insertTransactions(allNewTransactions);
-            } catch {
-                // Ignore if WASM SQLite not initialized in unit tests
+            if (getDb() !== null) {
+                try {
+                    insertTransactions(allNewTransactions);
+                } catch (err) {
+                    console.error(
+                        '[AccountAugmentation] Failed to insert augmented transactions:',
+                        err
+                    );
+                    throw err;
+                }
             }
 
             const currentAccounts = this.ledgerStore.accounts();
@@ -1055,10 +1061,16 @@ export class AccountAugmentationService {
                     pendingBalance: acct.pendingBalance + delta,
                     updatedAt: now
                 };
-                try {
-                    updateAccount(updated);
-                } catch {
-                    // Ignore in unit tests
+                if (getDb() !== null) {
+                    try {
+                        updateAccount(updated);
+                    } catch (err) {
+                        console.error(
+                            `[AccountAugmentation] Failed to update account ${acct.id}:`,
+                            err
+                        );
+                        throw err;
+                    }
                 }
                 return updated;
             });
@@ -1070,8 +1082,8 @@ export class AccountAugmentationService {
             ]);
             try {
                 await this.ledgerStore.commitToLocal();
-            } catch {
-                // Ignore in unit tests
+            } catch (err) {
+                console.error('[AccountAugmentation] Failed to commit local snapshot:', err);
             }
             this.ledgerStore.isDirty.set(true);
         }
@@ -1215,10 +1227,13 @@ export class AccountAugmentationService {
 
         const netDelta: Cents = newTransactions.reduce((sum, tx) => sum + tx.totalAmount, 0);
 
-        try {
-            insertTransactions(newTransactions);
-        } catch {
-            // In unit test environments without initialized WASM SQLite, continue updating store signals
+        if (getDb() !== null) {
+            try {
+                insertTransactions(newTransactions);
+            } catch (err) {
+                console.error('[AccountAugmentation] Failed to insert wizard transactions:', err);
+                throw err;
+            }
         }
 
         // Update destination account balance in store & SQLite
@@ -1231,10 +1246,16 @@ export class AccountAugmentationService {
                 pendingBalance: acct.pendingBalance + netDelta,
                 updatedAt: now
             };
-            try {
-                updateAccount(updated);
-            } catch {
-                // Ignore if DB not initialized in unit test
+            if (getDb() !== null) {
+                try {
+                    updateAccount(updated);
+                } catch (err) {
+                    console.error(
+                        `[AccountAugmentation] Failed to update account ${acct.id}:`,
+                        err
+                    );
+                    throw err;
+                }
             }
             return updated;
         });
@@ -1243,8 +1264,8 @@ export class AccountAugmentationService {
         this.ledgerStore.transactions.set([...this.ledgerStore.transactions(), ...newTransactions]);
         try {
             await this.ledgerStore.commitToLocal();
-        } catch {
-            // Ignore in unit test
+        } catch (err) {
+            console.error('[AccountAugmentation] Failed to commit local snapshot:', err);
         }
         this.ledgerStore.isDirty.set(true);
 
@@ -1615,17 +1636,21 @@ export class AccountAugmentationService {
     }
 
     private safeGetAllAccounts(): Array<IAccount> {
+        if (getDb() === null) return [];
         try {
             return getAllAccounts();
-        } catch {
+        } catch (err) {
+            console.error('[AccountAugmentation] Failed to query accounts:', err);
             return [];
         }
     }
 
     private safeGetAllTransactions(): Array<ITransaction> {
+        if (getDb() === null) return [];
         try {
             return getAllTransactions();
-        } catch {
+        } catch (err) {
+            console.error('[AccountAugmentation] Failed to query transactions:', err);
             return [];
         }
     }

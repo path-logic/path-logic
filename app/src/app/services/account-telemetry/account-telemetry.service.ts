@@ -3,6 +3,7 @@ import {
     AccountType,
     type Cents,
     generateProjection,
+    getLocalIsoDate,
     type IAccount,
     type IRecurringSchedule,
     type ISODateString,
@@ -252,7 +253,7 @@ export class AccountTelemetryService {
     ): IAccountTelemetrySeries {
         const windowDays = options.windowDays ?? this.getDefaultWindowForAccount(account);
         const forecastDays = Math.max(0, options.forecastDays ?? 0);
-        const todayIso = this.toIsoDate(new Date());
+        const todayIso = getLocalIsoDate();
 
         const acctTxs = transactions.filter((tx): boolean => tx.accountId === account.id);
         let latestTxDate: ISODateString | null = null;
@@ -482,10 +483,6 @@ export class AccountTelemetryService {
 
     private normalizeIsoDate(dateStr: string): ISODateString {
         return dateStr.slice(0, 10);
-    }
-
-    private toIsoDate(date: Date): ISODateString {
-        return date.toISOString().split('T')[0] ?? '';
     }
 
     private addDaysIso(isoDate: ISODateString, deltaDays: number): ISODateString {

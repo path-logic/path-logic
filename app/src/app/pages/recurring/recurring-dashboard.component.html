@@ -287,7 +287,7 @@
                                 [ngClass]="{
                                     'ring-2 ring-emerald-600 dark:ring-emerald-400 border-emerald-600 dark:border-emerald-500 bg-emerald-500/10 shadow-sm':
                                         selectedDate() === day.dateStr,
-                                    'border-primary bg-primary-5 hover:border-emerald-400':
+                                    'border-primary bg-primary/5 hover:border-emerald-400':
                                         selectedDate() !== day.dateStr && day.isToday,
                                     'border-surface-200/60 bg-surface-50/50 hover:border-surface-400 hover:bg-surface-100/60':
                                         selectedDate() !== day.dateStr &&
@@ -356,20 +356,18 @@
                                                 (click)="
                                                     $event.stopPropagation(); editSchedule(sched)
                                                 "
-                                                [class.bg-emerald-500-10]="
-                                                    sched.type === 'deposit' ||
-                                                    sched.type === 'paycheck'
-                                                "
-                                                [class.text-emerald-700]="
-                                                    sched.type === 'deposit' ||
-                                                    sched.type === 'paycheck'
-                                                "
-                                                [class.bg-red-500-10]="sched.type === 'debit'"
-                                                [class.text-red-600]="sched.type === 'debit'"
+                                                [ngClass]="{
+                                                    'bg-emerald-500/10 text-emerald-700':
+                                                        sched.type === 'deposit' ||
+                                                        sched.type === 'paycheck',
+                                                    'bg-red-500/10 text-red-600':
+                                                        sched.type === 'debit'
+                                                }"
                                                 [title]="
                                                     sched.payee +
                                                     ': ' +
-                                                    formatCurrency(sched.amount)
+                                                    (sched.type === 'debit' ? '-' : '+') +
+                                                    formatAbsCurrency(sched.amount)
                                                 "
                                             >
                                                 <span class="truncate max-w-[55px]">{{
@@ -377,7 +375,7 @@
                                                 }}</span>
                                                 <span class="font-mono"
                                                     >{{ sched.type === 'debit' ? '-' : '+'
-                                                    }}{{ formatCurrency(sched.amount) }}</span
+                                                    }}{{ formatAbsCurrency(sched.amount) }}</span
                                                 >
                                             </div>
                                         }
@@ -485,7 +483,10 @@
                                             <div class="space-y-2">
                                                 @for (sched of day.schedules; track sched.id) {
                                                     <div
-                                                        (click)="editSchedule(sched)"
+                                                        (click)="
+                                                            $event.stopPropagation();
+                                                            editSchedule(sched)
+                                                        "
                                                         class="p-2.5 rounded-xl bg-surface-50 dark:bg-surface-850 hover:bg-surface-100 dark:hover:bg-surface-800 border border-surface-200/60 dark:border-surface-700/60 flex items-center justify-between gap-3 cursor-pointer transition-all hover:shadow-xs group/sched"
                                                         [attr.aria-label]="
                                                             'Edit recurring item for ' + sched.payee
@@ -500,20 +501,15 @@
                                                                 </span>
                                                                 <span
                                                                     class="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase"
-                                                                    [class.bg-emerald-500-10]="
-                                                                        sched.type === 'deposit' ||
-                                                                        sched.type === 'paycheck'
-                                                                    "
-                                                                    [class.text-emerald-700]="
-                                                                        sched.type === 'deposit' ||
-                                                                        sched.type === 'paycheck'
-                                                                    "
-                                                                    [class.bg-red-500-10]="
-                                                                        sched.type === 'debit'
-                                                                    "
-                                                                    [class.text-red-600]="
-                                                                        sched.type === 'debit'
-                                                                    "
+                                                                    [ngClass]="{
+                                                                        'bg-emerald-500/10 text-emerald-700':
+                                                                            sched.type ===
+                                                                                'deposit' ||
+                                                                            sched.type ===
+                                                                                'paycheck',
+                                                                        'bg-red-500/10 text-red-600':
+                                                                            sched.type === 'debit'
+                                                                    }"
                                                                 >
                                                                     {{ sched.type }}
                                                                 </span>
@@ -547,7 +543,9 @@
                                                                     sched.type === 'debit'
                                                                         ? '-'
                                                                         : '+'
-                                                                }}{{ formatCurrency(sched.amount) }}
+                                                                }}{{
+                                                                    formatAbsCurrency(sched.amount)
+                                                                }}
                                                             </span>
                                                             <button
                                                                 type="button"
@@ -788,7 +786,7 @@
                                         }"
                                     >
                                         {{ schedule.type === 'debit' ? '-' : '+'
-                                        }}{{ formatCurrency(schedule.amount) }}
+                                        }}{{ formatAbsCurrency(schedule.amount) }}
                                     </td>
                                     <td class="flex justify-center gap-1.5 py-2">
                                         <button
@@ -849,7 +847,7 @@
                                         }"
                                     >
                                         {{ schedule.type === 'debit' ? '-' : '+'
-                                        }}{{ formatCurrency(schedule.amount) }}
+                                        }}{{ formatAbsCurrency(schedule.amount) }}
                                     </p>
                                 </div>
 

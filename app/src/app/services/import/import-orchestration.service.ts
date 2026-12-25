@@ -492,8 +492,7 @@ export class ImportOrchestrationService {
                 for (const path of paths) {
                     const mappedId = resolveCategoryPath(path);
                     if (mappedId === 'INTERNAL_TRANSFER_VIRTUAL_ID') {
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        return (window as any).KnownCategory?.InternalTransfer || '[TRANSFER]';
+                        return KnownCategory.InternalTransfer;
                     }
                     if (mappedId) return mappedId;
                 }
@@ -559,6 +558,10 @@ export class ImportOrchestrationService {
         };
 
         matches.forEach((match, idx) => {
+            // Skip exact and fuzzy duplicates so commitImport does not create duplicate entries
+            if (match.type === 'exact' || match.type === 'fuzzy') {
+                return;
+            }
             const parsed = match.parsedTx;
             let payee = currentPayees.get(parsed.payee) || newPayees.get(parsed.payee);
             if (!payee) {
@@ -650,6 +653,10 @@ export class ImportOrchestrationService {
     }
 
     private setError(message: string): void {
+        if (this.timeoutReleaseFn) {
+            this.timeoutReleaseFn();
+            this.timeoutReleaseFn = null;
+        }
         this.error.set(message);
         this.progress.update(p => ({ ...p, stage: 'error', pct: 0 }));
     }

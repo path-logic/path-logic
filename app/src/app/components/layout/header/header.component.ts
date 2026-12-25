@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { type ITransaction, Money, TransactionStatus } from '@core';
+import { type IAccount, type ITransaction, Money, TransactionStatus } from '@core';
 import { filter } from 'rxjs';
 
 import { AiAssistantService } from '../../../services/ai-assistant/ai-assistant.service';
@@ -111,14 +111,25 @@ export class HeaderComponent {
     );
 
     readonly netBalance = computed((): number => {
+        const accounts: Array<IAccount> =
+            typeof this.ledgerStore.accounts === 'function' ? this.ledgerStore.accounts() : [];
+        const activeAccounts = accounts.filter(a => !a.deletedAt);
+        const deletedIds = new Set(accounts.filter(a => !!a.deletedAt).map(a => a.id));
+        const openingTotal = activeAccounts.reduce(
+            (sum: number, acc: IAccount): number => sum + (acc.openingBalance ?? 0),
+            0
+        );
         const txs: Array<ITransaction> = this.ledgerStore.transactions();
-        const cleared: number = txs
-            .filter((tx: ITransaction): boolean => tx.status === TransactionStatus.Cleared)
+        const txTotal: number = txs
+            .filter(
+                (tx: ITransaction): boolean =>
+                    !deletedIds.has(tx.accountId) &&
+                    (tx.status === TransactionStatus.Cleared ||
+                        tx.status === TransactionStatus.Pending ||
+                        tx.status === TransactionStatus.Reconciled)
+            )
             .reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
-        const pending: number = txs
-            .filter((tx: ITransaction): boolean => tx.status === TransactionStatus.Pending)
-            .reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
-        return cleared + pending;
+        return openingTotal + txTotal;
     });
 
     readonly formattedNetBalance = computed((): string => Money.formatCurrency(this.netBalance()));

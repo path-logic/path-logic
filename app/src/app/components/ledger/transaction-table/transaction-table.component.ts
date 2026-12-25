@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { AccountType, ITransaction } from '@core';
-import { KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
+import { getLocalIsoDate, KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
 import type { ColumnDef, ColumnFiltersState, SortingState } from '@tanstack/angular-table';
 import {
     createAngularTable,
@@ -75,7 +75,8 @@ export class TransactionTableComponent {
     readonly isAtTop = signal<boolean>(true);
 
     /** ISO date string for today (YYYY-MM-DD) — used to render the today-divider row. */
-    readonly todayDateString = new Date().toISOString().slice(0, 10);
+    readonly todayDateString = getLocalIsoDate();
+    private lastScrolledAccountKey: string | null = null;
 
     // Template children
     readonly parentRef = viewChild<ElementRef<HTMLDivElement>>('parentRef');
@@ -170,19 +171,27 @@ export class TransactionTableComponent {
         }) as Array<ITransaction & { runningBalance: number }>;
     });
 
-    // Computed: Windowed Data (centered on today)
+    // Computed: Windowed Data (centered on today, or anchored to latest historical tx)
     readonly windowedData = computed(() => {
         const fullData = this.sortedDataWithBalances();
+        if (fullData.length === 0) return fullData;
         const months = this.monthsToShow();
 
         const today = new Date();
-        const pastCutoff = new Date(today);
+        const defaultPastCutoff = new Date(today);
+        defaultPastCutoff.setMonth(defaultPastCutoff.getMonth() - months);
+
+        const latestTx = fullData[fullData.length - 1];
+        const latestTxDate = latestTx ? new Date(`${latestTx.date.slice(0, 10)}T00:00:00Z`) : today;
+        const anchorDate = latestTxDate < defaultPastCutoff ? latestTxDate : today;
+
+        const pastCutoff = new Date(anchorDate);
         pastCutoff.setMonth(pastCutoff.getMonth() - months);
-        const futureCutoff = new Date(today);
+        const futureCutoff = new Date(anchorDate);
         futureCutoff.setMonth(futureCutoff.getMonth() + 3);
 
         return fullData.filter(tx => {
-            const txDate = new Date(tx.date);
+            const txDate = new Date(`${tx.date.slice(0, 10)}T00:00:00Z`);
             return txDate >= pastCutoff && txDate <= futureCutoff;
         });
     });
@@ -226,8 +235,14 @@ export class TransactionTableComponent {
 
     constructor() {
         effect(() => {
-            const rows = this.table.getRowModel().rows;
-            if (rows.length > 0) {
+            const rawData = this.data();
+            if (rawData.length === 0) {
+                this.lastScrolledAccountKey = null;
+                return;
+            }
+            const accountKey = rawData[0]?.accountId ?? '__default__';
+            if (this.lastScrolledAccountKey !== accountKey) {
+                this.lastScrolledAccountKey = accountKey;
                 untracked(() => {
                     setTimeout(() => this.scrollToToday(), 50);
                 });
@@ -363,11 +378,7 @@ export class TransactionTableComponent {
     readonly dividerRowIndex = computed(() => {
         const rows = this.table.getRowModel().rows;
         if (rows.length === 0) return -1;
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const localTodayStr = `${year}-${month}-${day}`;
+        const localTodayStr = getLocalIsoDate();
 
         return rows.findIndex(row => {
             const txDate = (row.original.date || '').slice(0, 10);
@@ -379,11 +390,7 @@ export class TransactionTableComponent {
         const rows = this.table.getRowModel().rows;
         if (rows.length === 0) return;
 
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const localTodayStr = `${year}-${month}-${day}`;
+        const localTodayStr = getLocalIsoDate();
 
         // Find the first row whose date is today or in the future
         let targetIndex = rows.findIndex(row => {
@@ -438,8 +445,12 @@ export class TransactionTableComponent {
     }
 
     async toggleTransactionStatus(tx: ITransaction): Promise<void> {
+        // Reconciled transactions are locked and cannot be reverted via single tap
+        if (tx.status === TransactionStatus.Reconciled) {
+            return;
+        }
         const newStatus =
-            tx.status === TransactionStatus.Cleared || tx.status === TransactionStatus.Reconciled
+            tx.status === TransactionStatus.Cleared
                 ? TransactionStatus.Pending
                 : TransactionStatus.Cleared;
 

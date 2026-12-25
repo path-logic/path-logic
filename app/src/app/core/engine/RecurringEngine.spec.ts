@@ -32,7 +32,7 @@ describe('RecurringEngine', () => {
             ).toBe('2026-01-29');
         });
 
-        it('should calculate twice a month correctly', () => {
+        it('should calculate twice a month correctly including Jan 31 without skipping February', () => {
             expect(RecurringEngine.calculateNextDueDate('2026-01-01', Frequency.TwiceAMonth)).toBe(
                 '2026-01-15'
             );
@@ -40,6 +40,9 @@ describe('RecurringEngine', () => {
                 '2026-02-01'
             );
             expect(RecurringEngine.calculateNextDueDate('2026-01-20', Frequency.TwiceAMonth)).toBe(
+                '2026-02-01'
+            );
+            expect(RecurringEngine.calculateNextDueDate('2026-01-31', Frequency.TwiceAMonth)).toBe(
                 '2026-02-01'
             );
         });
@@ -122,6 +125,21 @@ describe('RecurringEngine', () => {
             const finiteSchedule = { ...mockSchedule, endDate: '2026-02-28' };
             expect(RecurringEngine.isDueOnDate(finiteSchedule, '2026-02-15')).toBe(true);
             expect(RecurringEngine.isDueOnDate(finiteSchedule, '2026-03-15')).toBe(false);
+        });
+
+        it('should anchor month-end schedules to startDate without drifting (Jan 31 -> Feb 28 -> Mar 31)', () => {
+            const monthEndSchedule: IRecurringSchedule = {
+                ...mockSchedule,
+                startDate: '2026-01-31',
+                nextDueDate: '2026-02-28'
+            };
+            expect(RecurringEngine.isDueOnDate(monthEndSchedule, '2026-01-31')).toBe(true);
+            expect(RecurringEngine.isDueOnDate(monthEndSchedule, '2026-02-28')).toBe(true);
+            expect(RecurringEngine.isDueOnDate(monthEndSchedule, '2026-03-31')).toBe(true);
+            expect(RecurringEngine.isDueOnDate(monthEndSchedule, '2026-03-28')).toBe(false);
+            expect(
+                RecurringEngine.calculateNextDueDate('2026-01-31', Frequency.Monthly, '2026-02-28')
+            ).toBe('2026-03-31');
         });
     });
 });

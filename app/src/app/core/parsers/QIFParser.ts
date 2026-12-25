@@ -7,6 +7,7 @@ import {
     type ISODateString
 } from '../domain/types';
 import { generateImportHash } from '../engine/hashing';
+import { getLocalIsoDate } from '../utils/dateUtils';
 
 export enum QIFAccountType {
     Bank = 'Bank',
@@ -432,7 +433,7 @@ interface ITransactionParseResult {
  */
 export function resolveImportTransactionStatus(
     parsed: Pick<IParsedTransaction, 'clearedStatus' | 'date'>,
-    todayIso: string = new Date().toISOString().slice(0, 10)
+    todayIso: string = getLocalIsoDate()
 ): TransactionStatus {
     if (parsed.clearedStatus === QifClearedStatus.Reconciled) {
         return TransactionStatus.Reconciled;

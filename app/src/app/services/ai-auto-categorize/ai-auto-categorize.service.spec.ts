@@ -194,4 +194,62 @@ describe('AiAutoCategorizeService', () => {
         expect(service.suggestions()).toEqual([]);
         expect(releaseFn).toHaveBeenCalled();
     });
+
+    it('should not overwrite individual splits on multi-split transactions in acceptAll', async () => {
+        const multiSplitTx: ITransaction = {
+            id: 'tx-multi',
+            accountId: 'acc-1',
+            date: '2026-08-17' as ISODateString,
+            payee: 'Trader Joe',
+            payeeId: 'p-1',
+            memo: '',
+            totalAmount: -8000 as Cents,
+            status: TransactionStatus.Cleared,
+            splits: [
+                {
+                    id: 'ms-1',
+                    amount: -5000 as Cents,
+                    categoryId: KnownCategory.Groceries,
+                    memo: 'Food'
+                },
+                {
+                    id: 'ms-2',
+                    amount: -3000 as Cents,
+                    categoryId: KnownCategory.Uncategorized,
+                    memo: 'Household'
+                }
+            ],
+            checkNumber: null,
+            importHash: 'h-multi',
+            createdAt: '2026-08-17T00:00:00Z' as ISODateString,
+            updatedAt: '2026-08-17T00:00:00Z' as ISODateString
+        };
+
+        await service.startBackgroundCategorization([multiSplitTx], ['Payee: Trader Joe']);
+        const updatedCount = await service.acceptAll();
+
+        expect(updatedCount).toBe(0);
+        expect(mockLedgerStore.updateTransaction).not.toHaveBeenCalled();
+    });
+
+    it('should release extended timeout when all transactions are already categorized (early return)', async () => {
+        const releaseFn = vi.fn();
+        mockSecurityManager.acquireExtendedTimeout.mockReturnValue(releaseFn);
+
+        const categorizedTx: ITransaction = {
+            ...mockTransactions[0]!,
+            splits: [
+                {
+                    id: 's-cat',
+                    amount: -5000 as Cents,
+                    categoryId: KnownCategory.Groceries,
+                    memo: ''
+                }
+            ]
+        };
+
+        await service.startBackgroundCategorization([categorizedTx]);
+        expect(service.status()).toBe('completed');
+        expect(releaseFn).toHaveBeenCalledTimes(1);
+    });
 });

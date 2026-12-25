@@ -12,8 +12,8 @@ import {
     untracked
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { IAccount, ITransaction } from '@core';
-import { KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
+import type { IAccount, IPayee, ITransaction } from '@core';
+import { getLocalIsoDate, KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
 
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
@@ -41,11 +41,11 @@ export class QuickEntryWidgetComponent {
 
     // Form fields
     readonly selectedAccountId = signal<string>('');
-    readonly payee = signal<string>('');
+    readonly payee = signal<string | IPayee>('');
     readonly category = signal<string>('');
     readonly amountString = signal<string>('');
     readonly isExpense = signal<boolean>(true);
-    readonly date = signal<string>(new Date().toISOString().split('T')[0] ?? '');
+    readonly date = signal<string>(getLocalIsoDate());
 
     readonly isSubmitting = signal<boolean>(false);
     readonly showSuccess = signal<boolean>(false);
@@ -113,6 +113,16 @@ export class QuickEntryWidgetComponent {
         }
     }
 
+    onPayeeChange(value: string | IPayee | null): void {
+        if (typeof value === 'string') {
+            this.payee.set(value);
+        } else if (value && typeof value === 'object') {
+            this.payee.set(value);
+        } else {
+            this.payee.set('');
+        }
+    }
+
     async saveTransaction(): Promise<void> {
         this.errorMessage.set(null);
 
@@ -123,7 +133,8 @@ export class QuickEntryWidgetComponent {
             return;
         }
 
-        const payeeName = this.payee().trim();
+        const rawPayee = this.payee();
+        const payeeName = (typeof rawPayee === 'string' ? rawPayee : (rawPayee?.name ?? '')).trim();
         if (!payeeName) {
             this.errorMessage.set('Please enter a payee.');
             return;
@@ -136,40 +147,46 @@ export class QuickEntryWidgetComponent {
         }
 
         const finalAmount = this.isExpense() ? -Math.abs(amountCents) : Math.abs(amountCents);
-        const todayStr = new Date().toISOString().split('T')[0] ?? '';
+        const todayStr = getLocalIsoDate();
         const txId = `tx-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
         const now = new Date().toISOString();
 
-        const matchedPayee = this.payees().find(
-            p => p.name.toLowerCase() === payeeName.toLowerCase()
-        );
-        const payeeId = matchedPayee ? matchedPayee.id : `payee-${Date.now()}`;
-
-        const newTx: ITransaction = {
-            id: txId,
-            accountId,
-            payeeId,
-            date: this.date() || todayStr,
-            payee: payeeName,
-            memo: this.category().trim(),
-            totalAmount: finalAmount,
-            status: TransactionStatus.Cleared,
-            checkNumber: null,
-            importHash: `quick-${txId}`,
-            splits: [
-                {
-                    id: `split-${txId}-1`,
-                    amount: finalAmount,
-                    memo: this.category().trim(),
-                    categoryId: KnownCategory.Uncategorized
-                }
-            ],
-            createdAt: now,
-            updatedAt: now
-        };
+        const categoryOrMemo = this.category().trim();
+        const categories =
+            typeof this.ledgerStore.categories === 'function' ? this.ledgerStore.categories() : [];
+        const matchedCategory = categoryOrMemo
+            ? categories.find(c => c.name.toLowerCase() === categoryOrMemo.toLowerCase())
+            : undefined;
 
         this.isSubmitting.set(true);
         try {
+            const payeeRecord = await this.ledgerStore.getOrCreatePayee(payeeName);
+            const categoryId =
+                matchedCategory?.id ?? payeeRecord.defaultCategoryId ?? KnownCategory.Uncategorized;
+
+            const newTx: ITransaction = {
+                id: txId,
+                accountId,
+                payeeId: payeeRecord.id,
+                date: this.date() || todayStr,
+                payee: payeeRecord.name || payeeName,
+                memo: categoryOrMemo,
+                totalAmount: finalAmount,
+                status: TransactionStatus.Cleared,
+                checkNumber: null,
+                importHash: `quick-${txId}`,
+                splits: [
+                    {
+                        id: `split-${txId}-1`,
+                        amount: finalAmount,
+                        memo: categoryOrMemo,
+                        categoryId
+                    }
+                ],
+                createdAt: now,
+                updatedAt: now
+            };
+
             await this.ledgerStore.addTransaction(newTx);
             this.payee.set('');
             this.amountString.set('');

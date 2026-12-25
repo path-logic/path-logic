@@ -1,4 +1,31 @@
 import type { Cents, ILoanDetails, ISODateString } from '../domain/types';
+import { getLocalIsoDate } from './dateUtils';
+
+const MAX_PAYOFF_MONTHS = 600; // 50 years
+
+/**
+ * Adds a number of calendar months to an ISO date string (YYYY-MM-DD)
+ * without month-end overflow (e.g. Jan 31 + 1 month -> Feb 28/29).
+ */
+function addMonthsIso(isoDate: ISODateString, months: number): ISODateString {
+    const clean = isoDate.slice(0, 10);
+    const parts = clean.split('-').map(Number);
+    const year = parts[0] ?? 1970;
+    const monthIndex = (parts[1] ?? 1) - 1;
+    const day = parts[2] ?? 1;
+
+    const totalMonths = year * 12 + monthIndex + months;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
+    const maxDayInTargetMonth = new Date(
+        Date.UTC(targetYear, targetMonthIndex + 1, 0)
+    ).getUTCDate();
+    const clampedDay = Math.min(day, maxDayInTargetMonth);
+
+    const mm = String(targetMonthIndex + 1).padStart(2, '0');
+    const dd = String(clampedDay).padStart(2, '0');
+    return `${targetYear}-${mm}-${dd}`;
+}
 
 /**
  * Calculate monthly payment using standard amortization formula
@@ -9,7 +36,16 @@ export function calculateMonthlyPayment(
     annualRate: number,
     termMonths: number
 ): Cents {
-    if (annualRate === 0) {
+    if (
+        principal <= 0 ||
+        termMonths <= 0 ||
+        !Number.isFinite(principal) ||
+        !Number.isFinite(termMonths)
+    ) {
+        return 0;
+    }
+
+    if (annualRate <= 0) {
         return Math.round(principal / termMonths);
     }
 
@@ -18,6 +54,9 @@ export function calculateMonthlyPayment(
     // but input/output is Cents (integer)
     const numerator: number = monthlyRate * Math.pow(1 + monthlyRate, termMonths);
     const denominator: number = Math.pow(1 + monthlyRate, termMonths) - 1;
+    if (denominator === 0 || !Number.isFinite(numerator) || !Number.isFinite(denominator)) {
+        return 0;
+    }
     const payment: number = (principal / 100) * (numerator / denominator);
 
     // Return in Cents
@@ -44,40 +83,48 @@ export function calculatePayoffDate(
     currentBalance: Cents,
     monthlyPayment: Cents,
     interestRate: number,
-    _startDate: ISODateString
+    startDate: ISODateString
 ): ISODateString {
+    const baseDate: ISODateString =
+        startDate && /^\d{4}-\d{2}-\d{2}/.test(startDate)
+            ? startDate.slice(0, 10)
+            : getLocalIsoDate();
+
     const balanceNum = Math.abs(currentBalance / 100);
+    if (balanceNum === 0) {
+        return baseDate;
+    }
+
     const paymentNum = monthlyPayment / 100;
+    if (paymentNum <= 0 || !Number.isFinite(paymentNum)) {
+        return addMonthsIso(baseDate, MAX_PAYOFF_MONTHS);
+    }
+
     const monthlyRate = interestRate / 12;
 
     // If no interest, simple division
-    if (interestRate === 0) {
-        const months = Math.ceil(balanceNum / paymentNum);
-        const today = new Date();
-        today.setMonth(today.getMonth() + months);
-        return today.toISOString() as ISODateString;
+    if (interestRate <= 0) {
+        const months = Math.min(MAX_PAYOFF_MONTHS, Math.ceil(balanceNum / paymentNum));
+        return addMonthsIso(baseDate, months);
     }
 
     // N = -log(1 - (r * P) / M) / log(1 + r)
     // where P is current balance
-    const numerator = -Math.log(1 - (monthlyRate * balanceNum) / paymentNum);
+    const ratio = (monthlyRate * balanceNum) / paymentNum;
+    if (ratio >= 1) {
+        return addMonthsIso(baseDate, MAX_PAYOFF_MONTHS);
+    }
+
+    const numerator = -Math.log(1 - ratio);
     const denominator = Math.log(1 + monthlyRate);
 
     // Check for infinite payoff (payment too low to cover interest)
-    if (isNaN(numerator) || !isFinite(numerator)) {
-        // Return a far future date or handle error?
-        // For now, let's max out at 50 years from now
-        const maxFuture = new Date();
-        maxFuture.setFullYear(maxFuture.getFullYear() + 50);
-        return maxFuture.toISOString() as ISODateString;
+    if (isNaN(numerator) || !isFinite(numerator) || denominator === 0) {
+        return addMonthsIso(baseDate, MAX_PAYOFF_MONTHS);
     }
 
-    const monthsRemaining = Math.ceil(numerator / denominator);
-
-    const payoffDate = new Date();
-    payoffDate.setMonth(payoffDate.getMonth() + monthsRemaining);
-
-    return payoffDate.toISOString() as ISODateString;
+    const monthsRemaining = Math.min(MAX_PAYOFF_MONTHS, Math.ceil(numerator / denominator));
+    return addMonthsIso(baseDate, monthsRemaining);
 }
 
 /**

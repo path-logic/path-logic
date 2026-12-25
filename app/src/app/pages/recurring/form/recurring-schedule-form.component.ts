@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import type { IRecurringSchedule, ISODateString } from '@core';
-import { Frequency, PaymentMethod, ScheduleType } from '@core';
+import { Frequency, getLocalIsoDate, PaymentMethod, ScheduleType } from '@core';
 
 import { AppShellComponent } from '../../../components/layout/app-shell/app-shell.component';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
@@ -30,7 +30,7 @@ export class RecurringScheduleFormComponent implements OnInit {
     readonly categoryName = signal<string>('');
     readonly memo = signal<string>('');
     readonly frequency = signal<Frequency>(Frequency.Monthly);
-    readonly nextDueDate = signal<string>(new Date().toISOString().split('T')[0] || '');
+    readonly nextDueDate = signal<string>(getLocalIsoDate());
     readonly autoPost = signal<boolean>(false);
     readonly isSubmitting = signal<boolean>(false);
     readonly errorMessage = signal<string | null>(null);
@@ -82,6 +82,7 @@ export class RecurringScheduleFormComponent implements OnInit {
                 if (params['amount']) this.amount.set(params['amount']);
                 if (params['type']) this.type.set(params['type'] as ScheduleType);
                 if (params['memo']) this.memo.set(params['memo']);
+                if (params['date']) this.nextDueDate.set(String(params['date']).slice(0, 10));
             }
         });
     }
@@ -90,12 +91,12 @@ export class RecurringScheduleFormComponent implements OnInit {
         this.scheduleId.set(sched.id);
         this.payee.set(sched.payee || '');
         this.type.set(sched.type || ScheduleType.Debit);
-        this.amount.set((sched.amount / 100).toFixed(2));
+        this.amount.set((Math.abs(sched.amount) / 100).toFixed(2));
         this.accountId.set(sched.accountId || '');
         this.memo.set(sched.memo || '');
         this.frequency.set(sched.frequency || Frequency.Monthly);
         if (sched.nextDueDate) {
-            this.nextDueDate.set(sched.nextDueDate.split('T')[0] || '');
+            this.nextDueDate.set(sched.nextDueDate.slice(0, 10));
         }
         this.autoPost.set(!!sched.autoPost);
     }
@@ -126,10 +127,10 @@ export class RecurringScheduleFormComponent implements OnInit {
         this.errorMessage.set(null);
 
         try {
-            const amountCents = Math.round(parsedAmount * 100);
-            const now = new Date().toISOString() as ISODateString;
+            const amountCents = Math.abs(Math.round(parsedAmount * 100));
+            const today = getLocalIsoDate();
             const currentId = this.scheduleId();
-            const dueDateISO = new Date(this.nextDueDate()).toISOString() as ISODateString;
+            const dueDateISO = (this.nextDueDate().slice(0, 10) || today) as ISODateString;
 
             if (currentId) {
                 const existing = this.ledgerStore.schedules().find(s => s.id === currentId);
@@ -141,8 +142,10 @@ export class RecurringScheduleFormComponent implements OnInit {
                     type: this.type(),
                     frequency: this.frequency(),
                     paymentMethod: existing?.paymentMethod || PaymentMethod.ElectronicTransfer,
-                    startDate: existing?.startDate || now,
-                    endDate: existing?.endDate || null,
+                    startDate: (existing?.startDate?.slice(0, 10) || dueDateISO) as ISODateString,
+                    endDate: existing?.endDate
+                        ? (existing.endDate.slice(0, 10) as ISODateString)
+                        : null,
                     nextDueDate: dueDateISO,
                     lastOccurredDate: existing?.lastOccurredDate || null,
                     splits: existing?.splits || [],
@@ -160,7 +163,7 @@ export class RecurringScheduleFormComponent implements OnInit {
                     type: this.type(),
                     frequency: this.frequency(),
                     paymentMethod: PaymentMethod.ElectronicTransfer,
-                    startDate: now,
+                    startDate: dueDateISO,
                     endDate: null,
                     nextDueDate: dueDateISO,
                     lastOccurredDate: null,

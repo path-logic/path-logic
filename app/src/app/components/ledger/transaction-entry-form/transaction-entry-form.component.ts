@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { IAccount, IPayee, ISODateString, ISplit, ITransaction } from '@core';
-import { AccountType, TransactionStatus, TypeGuards } from '@core';
+import { AccountType, getLocalIsoDate, TransactionStatus, TypeGuards } from '@core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
@@ -92,7 +92,7 @@ export class TransactionEntryFormComponent {
         });
     }
 
-    entryDate = signal<string>(new Date().toISOString().split('T')[0] || '');
+    entryDate = signal<string>(getLocalIsoDate());
     entryCheckNumber = signal<string>('');
     entryAmount = signal<number | null>(null);
     entryMemo = signal<string>('');
@@ -111,6 +111,13 @@ export class TransactionEntryFormComponent {
     readonly currentEntryAmountCents = computed(() => {
         const amt = this.entryAmount() || 0;
         return this.mode() === 'expense' ? -Math.abs(amt) : Math.abs(amt);
+    });
+
+    readonly areSplitsUnbalanced = computed<boolean>(() => {
+        const splits = this.manualSplits();
+        if (splits.length === 0) return false;
+        const splitSum = splits.reduce((sum, s) => sum + s.amount, 0);
+        return splitSum !== this.currentEntryAmountCents();
     });
 
     // Payee
@@ -180,7 +187,7 @@ export class TransactionEntryFormComponent {
         const hasCategory = !!this.selectedCategory();
         const hasTransferTo = this.mode() === 'transfer' && !!this.transferToAccountId();
         const isEditing = !!this.editingTransaction();
-        const todayStr = new Date().toISOString().split('T')[0] || '';
+        const todayStr = getLocalIsoDate();
         const hasDateChanged = this.entryDate() !== todayStr;
 
         return (
@@ -456,23 +463,42 @@ export class TransactionEntryFormComponent {
                 ? existingTx.id
                 : `tx-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
-            const splits =
-                this.manualSplits().length > 0
-                    ? this.manualSplits().map((s, idx) => ({
-                          ...s,
-                          id: s.id || `split-${newTxId}-${idx}`
-                      }))
-                    : [
-                          {
-                              id:
-                                  existingTx && existingTx.splits.length > 0
-                                      ? existingTx.splits[0]?.id || `split-${newTxId}`
-                                      : `split-${newTxId}`,
-                              categoryId,
-                              memo,
-                              amount: centsAmount
-                          }
-                      ];
+            let splits: Array<ISplit>;
+            if (this.manualSplits().length > 0) {
+                splits = this.manualSplits().map((s, idx) => ({
+                    ...s,
+                    id: s.id || `split-${newTxId}-${idx}`
+                }));
+                let splitSum = splits.reduce((sum, s) => sum + s.amount, 0);
+                // If user flipped expense/deposit mode, invert split signs to preserve breakdown
+                if (splitSum === -centsAmount && centsAmount !== 0) {
+                    splits = splits.map(s => ({ ...s, amount: -s.amount }));
+                    splitSum = centsAmount;
+                }
+                // Rebalance final split if totalAmount was edited after configuring splits
+                if (splitSum !== centsAmount && splits.length > 0) {
+                    const lastIdx = splits.length - 1;
+                    const lastSplit = splits[lastIdx];
+                    if (lastSplit) {
+                        splits[lastIdx] = {
+                            ...lastSplit,
+                            amount: lastSplit.amount + (centsAmount - splitSum)
+                        };
+                    }
+                }
+            } else {
+                splits = [
+                    {
+                        id:
+                            existingTx && existingTx.splits.length > 0
+                                ? existingTx.splits[0]?.id || `split-${newTxId}`
+                                : `split-${newTxId}`,
+                        categoryId,
+                        memo,
+                        amount: centsAmount
+                    }
+                ];
+            }
 
             const newTx: ITransaction = {
                 ...(existingTx ? existingTx : {}),
@@ -515,7 +541,7 @@ export class TransactionEntryFormComponent {
         this.entryCheckNumber.set('');
         this.selectedPayee.set(null);
         this.selectedCategory.set(null);
-        this.entryDate.set(new Date().toISOString().split('T')[0] || '');
+        this.entryDate.set(getLocalIsoDate());
         this.transferToAccountId.set('');
         this.manualSplits.set([]);
     }

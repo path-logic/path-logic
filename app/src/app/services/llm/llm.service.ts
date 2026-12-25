@@ -30,6 +30,8 @@ interface IOpenAiModelRaw {
     id: string;
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
 /**
  * Multi-Provider LLM Service (BYOK model)
  * Supports Google Gemini, Anthropic Claude, and OpenAI client-side REST APIs.
@@ -39,6 +41,20 @@ export class LlmService {
     private readonly userSettingsStore = inject(UserSettingsStore);
 
     readonly newerModelAlert = signal<INewerModelAlert | null>(null);
+
+    private async fetchWithTimeout(
+        url: string,
+        init: RequestInit = {},
+        timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS
+    ): Promise<Response> {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(url, { ...init, signal: controller.signal });
+        } finally {
+            clearTimeout(timer);
+        }
+    }
 
     /**
      * Gets the currently selected provider (defaults to Gemini).
@@ -106,12 +122,12 @@ export class LlmService {
 
         switch (provider) {
             case LlmProvider.Anthropic:
-                return 'claude-5-0-sonnet-latest';
+                return 'claude-sonnet-4-20250514';
             case LlmProvider.OpenAI:
                 return 'gpt-4o-mini';
             case LlmProvider.Gemini:
             default:
-                return 'gemini-4-argon';
+                return 'gemini-2.5-flash';
         }
     }
 
@@ -219,8 +235,10 @@ export class LlmService {
 
     private async listGeminiModels(key: string): Promise<Array<ILlmModelOption>> {
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`;
-            const response = await fetch(url);
+            const url = 'https://generativelanguage.googleapis.com/v1beta/models';
+            const response = await this.fetchWithTimeout(url, {
+                headers: { 'x-goog-api-key': key }
+            });
             if (!response.ok) return this.fallbackGeminiModels();
 
             const data = await response.json();
@@ -311,7 +329,7 @@ export class LlmService {
 
             const newestDefaultVal = deduplicated[0]
                 ? deduplicated[0].name.replace(/^models\//, '')
-                : 'gemini-4-argon';
+                : 'gemini-2.5-flash';
 
             return deduplicated.map(m => {
                 const val = m.name.replace(/^models\//, '');
@@ -331,21 +349,19 @@ export class LlmService {
 
     private fallbackGeminiModels(): Array<ILlmModelOption> {
         return [
-            { value: 'gemini-4-argon', label: 'Gemini 4 Argon (Recommended)', isDefault: true },
-            { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-            { value: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash' },
-            { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' }
+            { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Recommended)', isDefault: true },
+            { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+            { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
         ];
     }
 
     private listClaudeModels(): Array<ILlmModelOption> {
         return [
             {
-                value: 'claude-5-0-sonnet-latest',
-                label: 'Claude 5 Sonnet (Recommended)',
+                value: 'claude-sonnet-4-20250514',
+                label: 'Claude Sonnet 4 (Recommended)',
                 isDefault: true
             },
-            { value: 'claude-4-sonnet-latest', label: 'Claude 4 Sonnet' },
             { value: 'claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet' },
             { value: 'claude-3-5-sonnet-latest', label: 'Claude 3.5 Sonnet' },
             { value: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku (Fast)' }
@@ -354,7 +370,7 @@ export class LlmService {
 
     private async listOpenAiModels(key: string): Promise<Array<ILlmModelOption>> {
         try {
-            const response = await fetch('https://api.openai.com/v1/models', {
+            const response = await this.fetchWithTimeout('https://api.openai.com/v1/models', {
                 headers: { Authorization: `Bearer ${key}` }
             });
             if (!response.ok) return this.fallbackOpenAiModels();
@@ -441,10 +457,13 @@ export class LlmService {
         model: string,
         prompt: string
     ): Promise<string> {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-        const response = await fetch(url, {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const response = await this.fetchWithTimeout(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': key
+            },
             body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }]
             })
@@ -466,7 +485,7 @@ export class LlmService {
         model: string,
         prompt: string
     ): Promise<string> {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
+        const response = await this.fetchWithTimeout('https://api.anthropic.com/v1/messages', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -497,7 +516,7 @@ export class LlmService {
         model: string,
         prompt: string
     ): Promise<string> {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        const response = await this.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

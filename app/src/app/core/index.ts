@@ -86,7 +86,7 @@ export type { IParseError, IParseWarning, IQIFParseResult } from './parsers/QIFP
 
 // === Utils ===
 export { cleanExpression, evalArithmetic, tokenize, tryEvalArithmetic } from './utils/arithmetic';
-export { GLOBAL_DATE_FORMAT, formatLocaleDate } from './utils/dateUtils';
+export { GLOBAL_DATE_FORMAT, formatLocaleDate, getLocalIsoDate } from './utils/dateUtils';
 export * as LoanCalculations from './utils/loanCalculations';
 export * as TypeGuards from './utils/typeGuards';
 
