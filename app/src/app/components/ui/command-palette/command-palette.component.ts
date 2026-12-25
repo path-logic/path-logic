@@ -113,6 +113,14 @@ export class CommandPaletteComponent {
                 action: () => this.navigate('/payees')
             },
             {
+                id: 'nav-categories',
+                title: 'Categories',
+                subtitle: 'Manage parent groups and subcategories',
+                category: CommandCategory.Navigation,
+                icon: 'pi pi-tags',
+                action: () => this.navigate('/categories')
+            },
+            {
                 id: 'nav-settings',
                 title: 'System Settings',
                 subtitle: 'AI assistants, cloud backup & preferences',

@@ -88,7 +88,8 @@ export class SidebarNavComponent {
                 return count > 0 ? count : null;
             }
         } satisfies ISidebarNavItem,
-        { name: 'Payees', href: '/payees', icon: 'pi-users' } satisfies ISidebarNavItem
+        { name: 'Payees', href: '/payees', icon: 'pi-users' } satisfies ISidebarNavItem,
+        { name: 'Categories', href: '/categories', icon: 'pi-tags' } satisfies ISidebarNavItem
     );
 
     readonly netBalance = computed((): number => {

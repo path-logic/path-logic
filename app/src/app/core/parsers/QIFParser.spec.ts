@@ -596,4 +596,27 @@ PAmazon
             ).toBe(TransactionStatus.Pending);
         });
     });
+
+    it('consumes full !Account block through ^ without emitting spurious parse errors', () => {
+        const qif = [
+            '!Account',
+            'NChase Checking',
+            'TBank',
+            '^',
+            '!Type:Bank',
+            'D05/12/2026',
+            'T-42.50',
+            'PCoffee Shop',
+            'LDining',
+            '^'
+        ].join('\n');
+
+        const parsed = new QIFParser().parse(qif);
+        expect(parsed.errors).toHaveLength(0);
+        expect(parsed.accountName).toBe('Chase Checking');
+        expect(parsed.accountType).toBe(QIFAccountType.Bank);
+        expect(parsed.transactions).toHaveLength(1);
+        expect(parsed.transactions[0]?.payee).toBe('Coffee Shop');
+        expect(parsed.transactions[0]?.amount).toBe(-4250);
+    });
 });

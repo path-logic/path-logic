@@ -1,14 +1,29 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
+import * as fs from 'fs';
 import * as path from 'path';
 
-// Force compatibility library preload on Ubuntu 24.04 noble WSL2 to bypass dynamic loader reloc bug
-process.env['LD_PRELOAD'] = path.join(__dirname, 'lib', 'libblkid.so.1');
+// Apply WSL2 Ubuntu 24.04 compatibility preload only when the local library exists
+const wslLibBlkid = path.join(__dirname, 'lib', 'libblkid.so.1');
+if (fs.existsSync(wslLibBlkid)) {
+    process.env['LD_PRELOAD'] = wslLibBlkid;
+}
 
 // Disable SSL validation for local self-signed certificate pings
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL = process.env['BASE_URL'] || 'https://127.0.0.1:4201';
+
+// Use extracted local Chrome when present (WSL2), otherwise fall back to Playwright's bundled Chromium
+const localChromePath = path.join(
+    __dirname,
+    'chrome-extracted',
+    'opt',
+    'google',
+    'chrome',
+    'google-chrome'
+);
+const launchOptions = fs.existsSync(localChromePath) ? { executablePath: localChromePath } : {};
 
 const getReporter = () => {
     if (process.env['CI']) {
@@ -20,7 +35,7 @@ const getReporter = () => {
     return 'html';
 };
 
-const config: any = {
+const config: PlaywrightTestConfig = {
     testDir: './src',
     outputDir: '../dist/.playwright/e2e/test-results',
     reporter: getReporter(),
@@ -50,16 +65,7 @@ const config: any = {
             name: 'chrome',
             use: {
                 ...devices['Desktop Chrome'],
-                launchOptions: {
-                    executablePath: path.join(
-                        __dirname,
-                        'chrome-extracted',
-                        'opt',
-                        'google',
-                        'chrome',
-                        'google-chrome'
-                    )
-                }
+                launchOptions
             }
         },
         {
@@ -67,16 +73,7 @@ const config: any = {
             use: {
                 ...devices['Pixel 5'],
                 viewport: { width: 393, height: 851 },
-                launchOptions: {
-                    executablePath: path.join(
-                        __dirname,
-                        'chrome-extracted',
-                        'opt',
-                        'google',
-                        'chrome',
-                        'google-chrome'
-                    )
-                }
+                launchOptions
             }
         },
         {
@@ -84,16 +81,7 @@ const config: any = {
             use: {
                 ...devices['Pixel 7'],
                 viewport: { width: 412, height: 892 },
-                launchOptions: {
-                    executablePath: path.join(
-                        __dirname,
-                        'chrome-extracted',
-                        'opt',
-                        'google',
-                        'chrome',
-                        'google-chrome'
-                    )
-                }
+                launchOptions
             }
         },
         {
@@ -103,16 +91,7 @@ const config: any = {
                 deviceScaleFactor: 3,
                 isMobile: true,
                 hasTouch: true,
-                launchOptions: {
-                    executablePath: path.join(
-                        __dirname,
-                        'chrome-extracted',
-                        'opt',
-                        'google',
-                        'chrome',
-                        'google-chrome'
-                    )
-                }
+                launchOptions
             }
         },
         {
@@ -122,16 +101,7 @@ const config: any = {
                 deviceScaleFactor: 1,
                 isMobile: false,
                 hasTouch: true,
-                launchOptions: {
-                    executablePath: path.join(
-                        __dirname,
-                        'chrome-extracted',
-                        'opt',
-                        'google',
-                        'chrome',
-                        'google-chrome'
-                    )
-                }
+                launchOptions
             }
         }
     ]

@@ -94,10 +94,29 @@ export class QIFParser {
                 }
                 result.accountType = currentAccountType;
             } else if (line.startsWith('!Account')) {
-                // Peek at next line for account name (N field)
-                const nextLine = lines[lineNumber + 1];
-                if (nextLine?.startsWith('N')) {
-                    result.accountName = nextLine.substring(1).trim();
+                // Consume all fields in the !Account block through its closing '^' separator
+                lineNumber++;
+                while (lineNumber < lines.length) {
+                    const acctLine = lines[lineNumber] ?? '';
+                    if (acctLine === '^') {
+                        break;
+                    }
+                    if (acctLine.startsWith('!')) {
+                        // Next section began without closing '^' — back up so outer loop parses it
+                        lineNumber--;
+                        break;
+                    }
+                    if (acctLine.startsWith('N')) {
+                        result.accountName = acctLine.substring(1).trim();
+                    } else if (acctLine.startsWith('T')) {
+                        const typeHeader = acctLine.substring(1).trim();
+                        if (typeHeader === 'Bank') currentAccountType = QIFAccountType.Bank;
+                        else if (typeHeader === 'CCard') currentAccountType = QIFAccountType.CCard;
+                        else if (typeHeader === 'Cash') currentAccountType = QIFAccountType.Cash;
+                        else if (typeHeader === 'Oth L') currentAccountType = QIFAccountType.OthL;
+                        else if (typeHeader === 'Mort') currentAccountType = QIFAccountType.Mort;
+                        result.accountType = currentAccountType;
+                    }
                     lineNumber++;
                 }
             }

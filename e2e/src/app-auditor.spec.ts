@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -90,8 +90,11 @@ test.describe('App UX Auditor', () => {
             });
             console.log(`Computed Colors for ${route}:`, colorTokens);
 
-            // We temporarily don't enforce strict failure to let the AI see the screenshots first
-            // expect(accessibilityScanResults.violations.length).toBe(0);
+            // Fail on any critical or serious accessibility violations
+            const blockingViolations = accessibilityScanResults.violations.filter(
+                v => v.impact === 'critical' || v.impact === 'serious'
+            );
+            expect(blockingViolations).toEqual([]);
         });
     }
 });

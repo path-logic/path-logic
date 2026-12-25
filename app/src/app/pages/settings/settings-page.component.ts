@@ -19,7 +19,7 @@ import { LlmProvider, LlmService } from '../../services/llm/llm.service';
 import { type ThemePreference, ThemeService } from '../../services/theme/theme.service';
 import { UserSettingsStore } from '../../services/user-settings-store/user-settings.store';
 
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ExportDialogComponent } from '../../components/export-import/export-dialog/export-dialog.component';
 import { ExportManagerDialogComponent } from '../../components/export-import/export-manager-dialog/export-manager-dialog.component';
@@ -36,6 +36,7 @@ import { MnyMigrationService } from '../../services/import-export/mny-migration.
     standalone: true,
     imports: [
         CommonModule,
+        RouterLink,
         AppShellComponent,
         FeatureFlagToggleComponent,
         ExportDialogComponent,

@@ -3,7 +3,7 @@ import * as path from 'path';
 import { AccountsPage } from '../pages/accounts.page';
 
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
-const PETER_QIF = path.resolve(__dirname, '../../../qif-results/test-data/Peter.qif');
+const LARGE_CHECKING_QIF = path.join(FIXTURES_DIR, 'sample-large-checking.qif');
 
 test.describe('New Account Import Reproduction', () => {
     test.beforeEach(async ({ page }) => {
@@ -49,7 +49,9 @@ test.describe('New Account Import Reproduction', () => {
         await expect(accountsPage.dialog).toBeHidden({ timeout: 5_000 });
     });
 
-    test('reproduce import in new account dialog with Peter.qif (large)', async ({ page }) => {
+    test('reproduce import in new account dialog with sample-large-checking.qif (150 txs)', async ({
+        page
+    }) => {
         const accountsPage = new AccountsPage(page);
         await accountsPage.navigateTo();
         await accountsPage.welcomeWizard.completeOnboardingChecking('Initial Checking', '1000');
@@ -69,14 +71,13 @@ test.describe('New Account Import Reproduction', () => {
         const fileInput = accountsPage.dialog.locator('input[type="file"]');
         await expect(fileInput).toBeAttached();
 
-        console.log('--- Uploading Peter.qif ---');
-        await fileInput.setInputFiles(PETER_QIF);
+        await fileInput.setInputFiles(LARGE_CHECKING_QIF);
 
         await expect(accountsPage.dialog.getByText('Import Ready!')).toBeVisible({
             timeout: 20_000
         });
         await expect(
-            accountsPage.dialog.getByText(/7,912 transactions parsed and ready to review/i)
+            accountsPage.dialog.getByText(/150 transactions parsed and ready to review/i)
         ).toBeVisible();
 
         const goToLedgerBtn = accountsPage.dialog.getByRole('button', { name: /Go to Ledger/i });

@@ -30,7 +30,9 @@ export class AccountsPage {
         this.appShell = new AppShellPage(page);
         this.welcomeWizard = new WelcomeWizardPage(page);
 
-        this.addAccountBtn = page.getByRole('button', { name: /New Account|Add Account/i });
+        this.addAccountBtn = page
+            .getByRole('main')
+            .getByRole('button', { name: /New Account|Add Account/i });
         this.dialog = page.locator('.new-account-dialog');
 
         // Dialog Controls

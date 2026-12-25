@@ -23,11 +23,13 @@ import { decryptDatabase, VaultCryptoError, VaultCryptoErrorCode } from './lib/c
 import { loadLocalSnapshot } from './lib/storage/LocalPersistenceAdapter';
 import { AuthService } from './services/auth/auth.service';
 import { BugSmasherService } from './services/bug-smasher/bug-smasher.service';
+import { DemoModeService } from './services/demo-mode/demo-mode.service';
 import { FaviconService } from './services/favicon/favicon.service';
 import { LedgerStore } from './services/ledger-store/ledger.store';
 import { PostHogService } from './services/posthog/posthog.service';
 import { SyncService } from './services/sync/sync.service';
 import { ThemeService } from './services/theme/theme.service';
+import { UserSettingsStore } from './services/user-settings-store/user-settings.store';
 
 /** How long after the last mutation before auto-saving to Drive. */
 const AUTO_SAVE_DEBOUNCE_MS = 3_000;
@@ -136,6 +138,8 @@ export class AppComponent {
     private readonly router = inject(Router);
     private readonly syncService = inject(SyncService);
     private readonly ledgerStore = inject(LedgerStore);
+    private readonly demoModeService = inject(DemoModeService);
+    private readonly userSettingsStore = inject(UserSettingsStore);
     private readonly posthogService = inject(PostHogService);
     private readonly bugSmasherService = inject(BugSmasherService);
     private readonly platformId = inject(PLATFORM_ID);
@@ -201,12 +205,19 @@ export class AppComponent {
                 this.vaultDialogError.set(null);
                 this.isVaultUnlocking.set(false);
                 this.isSyncingNewDevice.set(false);
+                if (!this.isDemoMode()) {
+                    this.userSettingsStore.setActiveUser?.(null);
+                }
                 return;
             }
+
+            this.userSettingsStore.setActiveUser?.(user.uid);
 
             if (environment.e2e) {
                 if (this.initStarted) return;
                 this.initStarted = true;
+                // Seed an ephemeral test passphrase so E2E exercises real v2 IndexedDB encryption & reload persistence
+                this.ledgerStore.setVaultPassphrase('e2e-test-passphrase');
                 this.syncService
                     .initFromLocal('e2e-user')
                     .then((loaded: boolean) => {
@@ -251,7 +262,15 @@ export class AppComponent {
                 typeof this.ledgerStore.vaultPassphrase === 'function' &&
                 !!this.ledgerStore.vaultPassphrase();
 
-            if (!isDirty || !isLoggedIn || !hasToken || !hasPassphrase || environment.e2e) return;
+            if (
+                !isDirty ||
+                !isLoggedIn ||
+                !hasToken ||
+                !hasPassphrase ||
+                environment.e2e ||
+                this.isDemoMode()
+            )
+                return;
 
             if (this.autoSaveTimer !== null) clearTimeout(this.autoSaveTimer);
 
@@ -334,7 +353,7 @@ export class AppComponent {
     }
 
     private isDemoMode(): boolean {
-        return this.router.url.startsWith('/demo');
+        return this.demoModeService.isDemoMode() || this.router.url.startsWith('/demo');
     }
 
     private reopenVaultOnCryptoFailure(message: string): void {

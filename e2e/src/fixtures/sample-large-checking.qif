@@ -1,0 +1,901 @@
+!Type:Bank
+D01/01/2026
+T-13.87
+PMerchant 001
+LExpenses:Everyday
+CX
+^
+D01/02/2026
+T-15.24
+PMerchant 002
+LExpenses:Everyday
+CX
+^
+D01/03/2026
+T-16.61
+PMerchant 003
+LExpenses:Everyday
+CX
+^
+D01/04/2026
+T-17.98
+PMerchant 004
+LExpenses:Everyday
+CX
+^
+D01/05/2026
+T-19.35
+PMerchant 005
+LExpenses:Everyday
+CX
+^
+D01/06/2026
+T-20.72
+PMerchant 006
+LExpenses:Everyday
+CX
+^
+D01/07/2026
+T-22.09
+PMerchant 007
+LExpenses:Everyday
+CX
+^
+D01/08/2026
+T-23.46
+PMerchant 008
+LExpenses:Everyday
+CX
+^
+D01/09/2026
+T-24.83
+PMerchant 009
+LExpenses:Everyday
+CX
+^
+D01/10/2026
+T1510.00
+PMerchant 010
+LIncome:Payroll
+CX
+^
+D01/11/2026
+T-27.57
+PMerchant 011
+LExpenses:Everyday
+CX
+^
+D01/12/2026
+T-28.94
+PMerchant 012
+LExpenses:Everyday
+CX
+^
+D01/13/2026
+T-30.31
+PMerchant 013
+LExpenses:Everyday
+CX
+^
+D01/14/2026
+T-31.68
+PMerchant 014
+LExpenses:Everyday
+CX
+^
+D01/15/2026
+T-33.05
+PMerchant 015
+LExpenses:Everyday
+CX
+^
+D01/16/2026
+T-34.42
+PMerchant 016
+LExpenses:Everyday
+CX
+^
+D01/17/2026
+T-35.79
+PMerchant 017
+LExpenses:Everyday
+CX
+^
+D01/18/2026
+T-37.16
+PMerchant 018
+LExpenses:Everyday
+CX
+^
+D01/19/2026
+T-38.53
+PMerchant 019
+LExpenses:Everyday
+CX
+^
+D01/20/2026
+T1520.00
+PMerchant 020
+LIncome:Payroll
+CX
+^
+D01/21/2026
+T-41.27
+PMerchant 021
+LExpenses:Everyday
+CX
+^
+D01/22/2026
+T-42.64
+PMerchant 022
+LExpenses:Everyday
+CX
+^
+D01/23/2026
+T-44.01
+PMerchant 023
+LExpenses:Everyday
+CX
+^
+D01/24/2026
+T-45.38
+PMerchant 024
+LExpenses:Everyday
+CX
+^
+D01/25/2026
+T-46.75
+PMerchant 025
+LExpenses:Everyday
+CX
+^
+D01/26/2026
+T-48.12
+PMerchant 026
+LExpenses:Everyday
+CX
+^
+D01/27/2026
+T-49.49
+PMerchant 027
+LExpenses:Everyday
+CX
+^
+D01/28/2026
+T-50.86
+PMerchant 028
+LExpenses:Everyday
+CX
+^
+D02/01/2026
+T-52.23
+PMerchant 029
+LExpenses:Everyday
+CX
+^
+D02/02/2026
+T1530.00
+PMerchant 030
+LIncome:Payroll
+CX
+^
+D02/03/2026
+T-54.97
+PMerchant 031
+LExpenses:Everyday
+CX
+^
+D02/04/2026
+T-56.34
+PMerchant 032
+LExpenses:Everyday
+CX
+^
+D02/05/2026
+T-57.71
+PMerchant 033
+LExpenses:Everyday
+CX
+^
+D02/06/2026
+T-59.08
+PMerchant 034
+LExpenses:Everyday
+CX
+^
+D02/07/2026
+T-60.45
+PMerchant 035
+LExpenses:Everyday
+CX
+^
+D02/08/2026
+T-61.82
+PMerchant 036
+LExpenses:Everyday
+CX
+^
+D02/09/2026
+T-63.19
+PMerchant 037
+LExpenses:Everyday
+CX
+^
+D02/10/2026
+T-64.56
+PMerchant 038
+LExpenses:Everyday
+CX
+^
+D02/11/2026
+T-65.93
+PMerchant 039
+LExpenses:Everyday
+CX
+^
+D02/12/2026
+T1540.00
+PMerchant 040
+LIncome:Payroll
+CX
+^
+D02/13/2026
+T-68.67
+PMerchant 041
+LExpenses:Everyday
+CX
+^
+D02/14/2026
+T-70.04
+PMerchant 042
+LExpenses:Everyday
+CX
+^
+D02/15/2026
+T-71.41
+PMerchant 043
+LExpenses:Everyday
+CX
+^
+D02/16/2026
+T-72.78
+PMerchant 044
+LExpenses:Everyday
+CX
+^
+D02/17/2026
+T-12.50
+PMerchant 045
+LExpenses:Everyday
+CX
+^
+D02/18/2026
+T-13.87
+PMerchant 046
+LExpenses:Everyday
+CX
+^
+D02/19/2026
+T-15.24
+PMerchant 047
+LExpenses:Everyday
+CX
+^
+D02/20/2026
+T-16.61
+PMerchant 048
+LExpenses:Everyday
+CX
+^
+D02/21/2026
+T-17.98
+PMerchant 049
+LExpenses:Everyday
+CX
+^
+D02/22/2026
+T1550.00
+PMerchant 050
+LIncome:Payroll
+CX
+^
+D02/23/2026
+T-20.72
+PMerchant 051
+LExpenses:Everyday
+CX
+^
+D02/24/2026
+T-22.09
+PMerchant 052
+LExpenses:Everyday
+CX
+^
+D02/25/2026
+T-23.46
+PMerchant 053
+LExpenses:Everyday
+CX
+^
+D02/26/2026
+T-24.83
+PMerchant 054
+LExpenses:Everyday
+CX
+^
+D02/27/2026
+T-26.20
+PMerchant 055
+LExpenses:Everyday
+CX
+^
+D02/28/2026
+T-27.57
+PMerchant 056
+LExpenses:Everyday
+CX
+^
+D03/01/2026
+T-28.94
+PMerchant 057
+LExpenses:Everyday
+CX
+^
+D03/02/2026
+T-30.31
+PMerchant 058
+LExpenses:Everyday
+CX
+^
+D03/03/2026
+T-31.68
+PMerchant 059
+LExpenses:Everyday
+CX
+^
+D03/04/2026
+T1560.00
+PMerchant 060
+LIncome:Payroll
+CX
+^
+D03/05/2026
+T-34.42
+PMerchant 061
+LExpenses:Everyday
+CX
+^
+D03/06/2026
+T-35.79
+PMerchant 062
+LExpenses:Everyday
+CX
+^
+D03/07/2026
+T-37.16
+PMerchant 063
+LExpenses:Everyday
+CX
+^
+D03/08/2026
+T-38.53
+PMerchant 064
+LExpenses:Everyday
+CX
+^
+D03/09/2026
+T-39.90
+PMerchant 065
+LExpenses:Everyday
+CX
+^
+D03/10/2026
+T-41.27
+PMerchant 066
+LExpenses:Everyday
+CX
+^
+D03/11/2026
+T-42.64
+PMerchant 067
+LExpenses:Everyday
+CX
+^
+D03/12/2026
+T-44.01
+PMerchant 068
+LExpenses:Everyday
+CX
+^
+D03/13/2026
+T-45.38
+PMerchant 069
+LExpenses:Everyday
+CX
+^
+D03/14/2026
+T1570.00
+PMerchant 070
+LIncome:Payroll
+CX
+^
+D03/15/2026
+T-48.12
+PMerchant 071
+LExpenses:Everyday
+CX
+^
+D03/16/2026
+T-49.49
+PMerchant 072
+LExpenses:Everyday
+CX
+^
+D03/17/2026
+T-50.86
+PMerchant 073
+LExpenses:Everyday
+CX
+^
+D03/18/2026
+T-52.23
+PMerchant 074
+LExpenses:Everyday
+CX
+^
+D03/19/2026
+T-53.60
+PMerchant 075
+LExpenses:Everyday
+CX
+^
+D03/20/2026
+T-54.97
+PMerchant 076
+LExpenses:Everyday
+CX
+^
+D03/21/2026
+T-56.34
+PMerchant 077
+LExpenses:Everyday
+CX
+^
+D03/22/2026
+T-57.71
+PMerchant 078
+LExpenses:Everyday
+CX
+^
+D03/23/2026
+T-59.08
+PMerchant 079
+LExpenses:Everyday
+CX
+^
+D03/24/2026
+T1580.00
+PMerchant 080
+LIncome:Payroll
+CX
+^
+D03/25/2026
+T-61.82
+PMerchant 081
+LExpenses:Everyday
+CX
+^
+D03/26/2026
+T-63.19
+PMerchant 082
+LExpenses:Everyday
+CX
+^
+D03/27/2026
+T-64.56
+PMerchant 083
+LExpenses:Everyday
+CX
+^
+D03/28/2026
+T-65.93
+PMerchant 084
+LExpenses:Everyday
+CX
+^
+D04/01/2026
+T-67.30
+PMerchant 085
+LExpenses:Everyday
+CX
+^
+D04/02/2026
+T-68.67
+PMerchant 086
+LExpenses:Everyday
+CX
+^
+D04/03/2026
+T-70.04
+PMerchant 087
+LExpenses:Everyday
+CX
+^
+D04/04/2026
+T-71.41
+PMerchant 088
+LExpenses:Everyday
+CX
+^
+D04/05/2026
+T-72.78
+PMerchant 089
+LExpenses:Everyday
+CX
+^
+D04/06/2026
+T1590.00
+PMerchant 090
+LIncome:Payroll
+CX
+^
+D04/07/2026
+T-13.87
+PMerchant 091
+LExpenses:Everyday
+CX
+^
+D04/08/2026
+T-15.24
+PMerchant 092
+LExpenses:Everyday
+CX
+^
+D04/09/2026
+T-16.61
+PMerchant 093
+LExpenses:Everyday
+CX
+^
+D04/10/2026
+T-17.98
+PMerchant 094
+LExpenses:Everyday
+CX
+^
+D04/11/2026
+T-19.35
+PMerchant 095
+LExpenses:Everyday
+CX
+^
+D04/12/2026
+T-20.72
+PMerchant 096
+LExpenses:Everyday
+CX
+^
+D04/13/2026
+T-22.09
+PMerchant 097
+LExpenses:Everyday
+CX
+^
+D04/14/2026
+T-23.46
+PMerchant 098
+LExpenses:Everyday
+CX
+^
+D04/15/2026
+T-24.83
+PMerchant 099
+LExpenses:Everyday
+CX
+^
+D04/16/2026
+T1600.00
+PMerchant 100
+LIncome:Payroll
+CX
+^
+D04/17/2026
+T-27.57
+PMerchant 101
+LExpenses:Everyday
+CX
+^
+D04/18/2026
+T-28.94
+PMerchant 102
+LExpenses:Everyday
+CX
+^
+D04/19/2026
+T-30.31
+PMerchant 103
+LExpenses:Everyday
+CX
+^
+D04/20/2026
+T-31.68
+PMerchant 104
+LExpenses:Everyday
+CX
+^
+D04/21/2026
+T-33.05
+PMerchant 105
+LExpenses:Everyday
+CX
+^
+D04/22/2026
+T-34.42
+PMerchant 106
+LExpenses:Everyday
+CX
+^
+D04/23/2026
+T-35.79
+PMerchant 107
+LExpenses:Everyday
+CX
+^
+D04/24/2026
+T-37.16
+PMerchant 108
+LExpenses:Everyday
+CX
+^
+D04/25/2026
+T-38.53
+PMerchant 109
+LExpenses:Everyday
+CX
+^
+D04/26/2026
+T1610.00
+PMerchant 110
+LIncome:Payroll
+CX
+^
+D04/27/2026
+T-41.27
+PMerchant 111
+LExpenses:Everyday
+CX
+^
+D04/28/2026
+T-42.64
+PMerchant 112
+LExpenses:Everyday
+CX
+^
+D05/01/2026
+T-44.01
+PMerchant 113
+LExpenses:Everyday
+CX
+^
+D05/02/2026
+T-45.38
+PMerchant 114
+LExpenses:Everyday
+CX
+^
+D05/03/2026
+T-46.75
+PMerchant 115
+LExpenses:Everyday
+CX
+^
+D05/04/2026
+T-48.12
+PMerchant 116
+LExpenses:Everyday
+CX
+^
+D05/05/2026
+T-49.49
+PMerchant 117
+LExpenses:Everyday
+CX
+^
+D05/06/2026
+T-50.86
+PMerchant 118
+LExpenses:Everyday
+CX
+^
+D05/07/2026
+T-52.23
+PMerchant 119
+LExpenses:Everyday
+CX
+^
+D05/08/2026
+T1620.00
+PMerchant 120
+LIncome:Payroll
+CX
+^
+D05/09/2026
+T-54.97
+PMerchant 121
+LExpenses:Everyday
+CX
+^
+D05/10/2026
+T-56.34
+PMerchant 122
+LExpenses:Everyday
+CX
+^
+D05/11/2026
+T-57.71
+PMerchant 123
+LExpenses:Everyday
+CX
+^
+D05/12/2026
+T-59.08
+PMerchant 124
+LExpenses:Everyday
+CX
+^
+D05/13/2026
+T-60.45
+PMerchant 125
+LExpenses:Everyday
+CX
+^
+D05/14/2026
+T-61.82
+PMerchant 126
+LExpenses:Everyday
+CX
+^
+D05/15/2026
+T-63.19
+PMerchant 127
+LExpenses:Everyday
+CX
+^
+D05/16/2026
+T-64.56
+PMerchant 128
+LExpenses:Everyday
+CX
+^
+D05/17/2026
+T-65.93
+PMerchant 129
+LExpenses:Everyday
+CX
+^
+D05/18/2026
+T1630.00
+PMerchant 130
+LIncome:Payroll
+CX
+^
+D05/19/2026
+T-68.67
+PMerchant 131
+LExpenses:Everyday
+CX
+^
+D05/20/2026
+T-70.04
+PMerchant 132
+LExpenses:Everyday
+CX
+^
+D05/21/2026
+T-71.41
+PMerchant 133
+LExpenses:Everyday
+CX
+^
+D05/22/2026
+T-72.78
+PMerchant 134
+LExpenses:Everyday
+CX
+^
+D05/23/2026
+T-12.50
+PMerchant 135
+LExpenses:Everyday
+CX
+^
+D05/24/2026
+T-13.87
+PMerchant 136
+LExpenses:Everyday
+CX
+^
+D05/25/2026
+T-15.24
+PMerchant 137
+LExpenses:Everyday
+CX
+^
+D05/26/2026
+T-16.61
+PMerchant 138
+LExpenses:Everyday
+CX
+^
+D05/27/2026
+T-17.98
+PMerchant 139
+LExpenses:Everyday
+CX
+^
+D05/28/2026
+T1640.00
+PMerchant 140
+LIncome:Payroll
+CX
+^
+D06/01/2026
+T-20.72
+PMerchant 141
+LExpenses:Everyday
+CX
+^
+D06/02/2026
+T-22.09
+PMerchant 142
+LExpenses:Everyday
+CX
+^
+D06/03/2026
+T-23.46
+PMerchant 143
+LExpenses:Everyday
+CX
+^
+D06/04/2026
+T-24.83
+PMerchant 144
+LExpenses:Everyday
+CX
+^
+D06/05/2026
+T-26.20
+PMerchant 145
+LExpenses:Everyday
+CX
+^
+D06/06/2026
+T-27.57
+PMerchant 146
+LExpenses:Everyday
+CX
+^
+D06/07/2026
+T-28.94
+PMerchant 147
+LExpenses:Everyday
+CX
+^
+D06/08/2026
+T-30.31
+PMerchant 148
+LExpenses:Everyday
+CX
+^
+D06/09/2026
+T-31.68
+PMerchant 149
+LExpenses:Everyday
+CX
+^
+D06/10/2026
+T1650.00
+PMerchant 150
+LIncome:Payroll
+CX
+^
