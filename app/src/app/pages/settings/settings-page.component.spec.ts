@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../services/auth/auth.service';
 import { LlmProvider, LlmService } from '../../services/llm/llm.service';
@@ -186,9 +186,18 @@ describe('SettingsPageComponent', () => {
     });
 
     it('should open MS Money migration service and navigate to /settings/mny-migration page', () => {
+        const router = TestBed.inject(Router);
+        const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
         const openSpy = vi.spyOn(component.mnyMigrationService, 'open');
         component.openMnyMigration();
         expect(openSpy).toHaveBeenCalled();
-        expect(component.showMnyMigrationDialog()).toBe(true);
+        expect(navSpy).toHaveBeenCalledWith(['/settings/mny-migration']);
+    });
+
+    it('should remove window resize event listener on destroy', () => {
+        const removeSpy = vi.spyOn(window, 'removeEventListener');
+        fixture.destroy();
+        expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function));
+        removeSpy.mockRestore();
     });
 });

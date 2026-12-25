@@ -4,12 +4,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     signal,
     untracked,
     viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AccountType, type IAccount, Money } from '@core';
 
@@ -84,7 +86,9 @@ export class AccountsPageComponent implements OnDestroy {
     private readonly telemetryService = inject(AccountTelemetryService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly sidebarContext = inject(SidebarContextService, { optional: true });
+    private initialOnboardingChecked = false;
     readonly augmentationService = inject(AccountAugmentationService, { optional: true });
 
     readonly sidebarTools = viewChild<TemplateRef<unknown>>('sidebarTools');
@@ -503,8 +507,13 @@ export class AccountsPageComponent implements OnDestroy {
 
     constructor() {
         effect(() => {
-            if (this.isDbReady()) {
-                if (this.accounts().length === 0 && !this.isOnboarding()) {
+            if (this.isDbReady() && !this.initialOnboardingChecked) {
+                this.initialOnboardingChecked = true;
+                if (
+                    this.accounts().length === 0 &&
+                    this.trashedAccounts().length === 0 &&
+                    !this.isOnboarding()
+                ) {
                     this.isOnboarding.set(true);
                 }
             }
@@ -531,16 +540,30 @@ export class AccountsPageComponent implements OnDestroy {
             }
         });
 
-        // Auto-open the Add Account dialog when navigated with ?openDialog=true
-        this.route.queryParams.subscribe(params => {
+        // Auto-open the Add Account dialog when navigated with ?openDialog=true or handle ?action=import
+        this.route.queryParams?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
             if (params['openDialog'] === 'true') {
                 this.isAddDialogOpen.set(true);
-                // Consume the query param so it doesn't re-trigger on refresh
                 void this.router.navigate([], {
                     relativeTo: this.route,
                     queryParams: {},
                     replaceUrl: true
                 });
+            } else if (params['action'] === 'import') {
+                const targetAccount =
+                    this.starredAccounts()[0] ?? this.visiblePortfolioAccounts()[0];
+                if (targetAccount) {
+                    void this.router.navigate(['/accounts', targetAccount.id], {
+                        replaceUrl: true
+                    });
+                } else {
+                    this.isAddDialogOpen.set(true);
+                    void this.router.navigate([], {
+                        relativeTo: this.route,
+                        queryParams: {},
+                        replaceUrl: true
+                    });
+                }
             }
         });
     }

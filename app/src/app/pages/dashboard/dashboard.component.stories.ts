@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { AccountType, TransactionStatus } from '@core';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { AuthService } from '../../services/auth/auth.service';
 import { LedgerStore } from '../../services/ledger-store/ledger.store';
@@ -178,5 +178,18 @@ export const HeroAccountLayout: Story = {
         await expect(canvas.getAllByText(/Checking Account/i)[0]).toBeInTheDocument();
         await expect(canvas.getByText(/Recent Activity/i)).toBeInTheDocument();
         await expect(canvas.getByText(/Upcoming/i)).toBeInTheDocument();
+    }
+};
+
+export const QuickSearchFiltering: Story = {
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const searchInput = canvas.getByTestId('dashboard-quick-search-input');
+        await userEvent.type(searchInput, 'Emergency Savings');
+        await expect(canvas.getAllByText(/Emergency Savings/i)[0]).toBeInTheDocument();
+
+        const clearBtn = canvas.getByTestId('dashboard-quick-search-clear');
+        await userEvent.click(clearBtn);
+        await expect(canvas.getAllByText(/Checking Account/i)[0]).toBeInTheDocument();
     }
 };

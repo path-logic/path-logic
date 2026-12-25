@@ -68,7 +68,9 @@ const MULTIPLE_ACCOUNTS_TXS = [
 
 const defaultMockLedgerStore = {
     accounts: signal(MULTIPLE_ACCOUNTS),
-    transactions: signal(MULTIPLE_ACCOUNTS_TXS)
+    transactions: signal(MULTIPLE_ACCOUNTS_TXS),
+    payees: signal([{ id: 'payee-100', name: 'Austin Energy' }]),
+    schedules: signal([{ id: 'sch-200', payee: 'Mortgage Autopay' }])
 };
 
 const meta: Meta<BreadcrumbNavComponent> = {
@@ -288,5 +290,18 @@ export const SearchTriggerInteraction: Story = {
 
         // Click the search button to ensure it is interactive
         await userEvent.click(searchButton);
+    }
+};
+
+/**
+ * 9. Payee Edit route breadcrumb (friendly payee name + valid edit link, no raw ID).
+ */
+export const PayeeEditBreadcrumb: Story = {
+    decorators: [withMockUrl('/payees/payee-100/edit')],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(canvas.getByText('Payees')).toBeInTheDocument();
+        await expect(canvas.getByText('Austin Energy')).toBeInTheDocument();
+        await expect(canvas.getByText('Edit')).toBeInTheDocument();
     }
 };

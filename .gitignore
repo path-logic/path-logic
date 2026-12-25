@@ -60,3 +60,4 @@ __screenshots__/
 playwright-report/
 scratch/
 app/public/bug-smasher-config.json
+app/documentation.json

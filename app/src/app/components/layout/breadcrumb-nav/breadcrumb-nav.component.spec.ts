@@ -37,9 +37,33 @@ describe('BreadcrumbNavComponent', () => {
         }
     ]);
 
+    const mockTransactions = signal([
+        {
+            id: 'tx-998877-uuid',
+            accountId: 'acc-1',
+            payee: 'Acme Payroll'
+        }
+    ]);
+
+    const mockPayees = signal([
+        {
+            id: 'payee-5544-uuid',
+            name: 'Austin Energy'
+        }
+    ]);
+
+    const mockSchedules = signal([
+        {
+            id: 'sch-3322-uuid',
+            payee: 'Mortgage Payment'
+        }
+    ]);
+
     const mockLedgerStore = {
         accounts: mockAccounts,
-        transactions: signal([])
+        transactions: mockTransactions,
+        payees: mockPayees,
+        schedules: mockSchedules
     };
 
     const mockCommandPaletteService = {
@@ -144,5 +168,42 @@ describe('BreadcrumbNavComponent', () => {
 
         searchButton.click();
         expect(mockCommandPaletteService.open).toHaveBeenCalled();
+    });
+
+    it('resolves /accounts/:id/transactions/:txId/splits without dead intermediate links or raw UUIDs', () => {
+        vi.spyOn(router, 'url', 'get').mockReturnValue(
+            '/accounts/acc-1/transactions/tx-998877-uuid/splits'
+        );
+        fixture.detectChanges();
+
+        const crumbs = component.remainingCrumbs();
+        expect(crumbs.map(c => c.label)).toEqual(['Acme Payroll', 'Splits']);
+        expect(crumbs[0]?.routerLink).toBe('/accounts/acc-1');
+        expect(crumbs[1]?.routerLink).toBe('/accounts/acc-1/transactions/tx-998877-uuid/splits');
+        expect(crumbs.some(c => c.routerLink === '/accounts/acc-1/transactions')).toBe(false);
+        expect(crumbs.some(c => c.label.includes('tx-998877-uuid'))).toBe(false);
+    });
+
+    it('resolves /payees/:id/edit and /recurring/:id/edit with friendly names and valid edit links', () => {
+        vi.spyOn(router, 'url', 'get').mockReturnValue('/payees/payee-5544-uuid/edit');
+        fixture.detectChanges();
+
+        const payeeCrumbs = component.remainingCrumbs();
+        expect(payeeCrumbs.map(c => c.label)).toEqual(['Austin Energy', 'Edit']);
+        expect(payeeCrumbs.every(c => c.routerLink === '/payees/payee-5544-uuid/edit')).toBe(true);
+
+        // Switch URL to recurring edit
+        vi.spyOn(router, 'url', 'get').mockReturnValue('/recurring/sch-3322-uuid/edit');
+        (
+            component as unknown as { navVersion: { update: (fn: (v: number) => number) => void } }
+        ).navVersion.update(v => v + 1);
+        fixture.detectChanges();
+
+        const recurringCrumbs = component.remainingCrumbs();
+        expect(component.home().label).toBe('Recurring');
+        expect(recurringCrumbs.map(c => c.label)).toEqual(['Mortgage Payment', 'Edit']);
+        expect(recurringCrumbs.every(c => c.routerLink === '/recurring/sch-3322-uuid/edit')).toBe(
+            true
+        );
     });
 });

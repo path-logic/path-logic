@@ -96,6 +96,20 @@ export const Step2EnterDetails: Story = {
     }
 };
 
+export const Step2LoanNoNestedForm: Story = {
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const loansToggle = canvas.getByRole('button', { name: /Loans, Mortgages/i });
+        await userEvent.click(loansToggle);
+
+        const mortgageHeading = canvas.getByRole('heading', { name: /^Mortgage$/i });
+        await userEvent.click(mortgageHeading);
+
+        await expect(canvas.getByText(/Create Mortgage/i)).toBeInTheDocument();
+        await expect(canvasElement.querySelectorAll('form form').length).toBe(0);
+    }
+};
+
 export const MobileViewport: Story = {
     parameters: {
         viewport: {

@@ -113,7 +113,7 @@
                 </button>
             </div>
 
-            @for (split of splits(); track $index; let idx = $index) {
+            @for (split of splits(); track split.id; let idx = $index) {
                 <div
                     class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-3 relative group"
                 >
@@ -129,19 +129,22 @@
                             <!-- Positive / Negative Sign Toggle -->
                             <button
                                 type="button"
+                                [attr.data-testid]="'split-sign-toggle-' + idx"
                                 (click)="toggleSplitSign(idx)"
                                 [title]="
-                                    split.amount < 0 ? 'Negative Deduction' : 'Positive Addition'
+                                    isSplitNegative(idx)
+                                        ? 'Negative Deduction'
+                                        : 'Positive Addition'
                                 "
                                 class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold border transition-colors flex items-center gap-1 cursor-pointer"
                                 [ngClass]="{
                                     'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30':
-                                        split.amount < 0,
+                                        isSplitNegative(idx),
                                     'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30':
-                                        split.amount >= 0
+                                        !isSplitNegative(idx)
                                 }"
                             >
-                                <span>{{ split.amount < 0 ? '– Deduction' : '+ Income' }}</span>
+                                <span>{{ isSplitNegative(idx) ? '– Deduction' : '+ Income' }}</span>
                             </button>
 
                             @if (splits().length > 1) {
@@ -195,9 +198,11 @@
                                 </span>
                                 <input
                                     [id]="'split-amt-' + idx"
-                                    type="number"
-                                    step="0.01"
-                                    [value]="getDollars(split.amount)"
+                                    type="text"
+                                    inputmode="decimal"
+                                    [value]="getSplitInputValue(idx)"
+                                    (focus)="onSplitAmountFocus(idx)"
+                                    (blur)="onSplitAmountBlur(idx)"
                                     (input)="
                                         onSplitAmountInputChange(idx, $any($event.target).value)
                                     "

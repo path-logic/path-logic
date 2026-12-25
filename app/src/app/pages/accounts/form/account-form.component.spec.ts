@@ -97,7 +97,7 @@ describe('AccountFormComponent', () => {
         expect(mockLedgerStore.addAccount).not.toHaveBeenCalled();
     });
 
-    it('should create an account and navigate to /accounts', async () => {
+    it('should create an account with openingBalance and navigate to /accounts', async () => {
         component.handleTypeSelect(AccountType.Checking);
         component.accountName.set('Daily Checking');
         component.institutionName.set('Chase Bank');
@@ -110,11 +110,37 @@ describe('AccountFormComponent', () => {
                 name: 'Daily Checking',
                 type: AccountType.Checking,
                 institutionName: 'Chase Bank',
+                openingBalance: 50000,
                 clearedBalance: 50000,
                 pendingBalance: 50000
             })
         );
         expect(router.navigate).toHaveBeenCalledWith(['/accounts']);
+    });
+
+    it('should guard NaN initialBalance to 0 cents', async () => {
+        component.handleTypeSelect(AccountType.Checking);
+        component.accountName.set('Zero Checking');
+        component.initialBalance.set('not-a-number');
+
+        await component.handleCreate();
+
+        expect(mockLedgerStore.addAccount).toHaveBeenCalledWith(
+            expect.objectContaining({
+                openingBalance: 0,
+                clearedBalance: 0,
+                pendingBalance: 0
+            })
+        );
+    });
+
+    it('should NOT nest <form> inside <form> when rendering loan-details-form', () => {
+        component.handleTypeSelect(AccountType.Mortgage);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('loan-details-form')).toBeTruthy();
+        expect(fixture.nativeElement.querySelectorAll('form').length).toBe(1);
+        expect(fixture.nativeElement.querySelectorAll('form form').length).toBe(0);
     });
 
     it('should allow navigating back from step 2 to step 1', () => {

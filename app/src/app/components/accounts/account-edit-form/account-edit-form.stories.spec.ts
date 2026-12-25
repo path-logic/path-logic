@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AccountEditFormComponent } from './account-edit-form.component';
 import {
     AutoLoanEdit,
+    CashAccountBlankInstitution,
     CheckingAccountEdit,
     InteractiveValidation
 } from './account-edit-form.component.stories';
@@ -49,5 +50,13 @@ describe('AccountEditFormComponent (Storybook Stories)', () => {
 
         const nameInput = fixture.nativeElement.querySelector('#acc-name') as HTMLInputElement;
         expect(nameInput.classList.contains('ng-invalid')).toBe(true);
+    });
+
+    it('executes CashAccountBlankInstitution story with save enabled when institution is empty', async () => {
+        fixture.componentRef.setInput('accountData', CashAccountBlankInstitution.args?.accountData);
+        fixture.detectChanges();
+
+        await CashAccountBlankInstitution.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(component.accountForm.valid).toBe(true);
     });
 });

@@ -65,7 +65,7 @@
                 }
 
                 <!-- Remaining Sub-Segments (e.g. Details, Splits) -->
-                @for (crumb of remainingCrumbs(); track crumb.routerLink) {
+                @for (crumb of remainingCrumbs(); track $index) {
                     <li
                         class="flex items-center gap-2 shrink-0 text-surface-300 dark:text-surface-600"
                     >

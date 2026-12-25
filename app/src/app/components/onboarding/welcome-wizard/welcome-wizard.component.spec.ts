@@ -243,6 +243,7 @@ describe('WelcomeWizardComponent', () => {
             const created: IAccount = accountCreatedSpy.mock.calls[0]![0];
             expect(created.name).toBe('Primary Checking');
             expect(created.type).toBe(AccountType.Checking);
+            expect(created.openingBalance).toBe(250050);
             expect(created.clearedBalance).toBe(250050);
             expect(created.pendingBalance).toBe(250050);
             expect(created.isActive).toBe(true);
@@ -268,8 +269,28 @@ describe('WelcomeWizardComponent', () => {
             component.handleStandardAccountCreate(false);
 
             const created: IAccount = accountCreatedSpy.mock.calls[0]![0];
+            expect(created.openingBalance).toBe(-80020);
             expect(created.clearedBalance).toBe(-80020);
             expect(created.pendingBalance).toBe(-80020);
+        });
+
+        it('should guard NaN initialBalance to 0 cents and render without React autoFocus typo', () => {
+            const accountCreatedSpy = vi.spyOn(component.accountCreated, 'emit');
+            component.handleTypeSelect(AccountType.Checking);
+            fixture.detectChanges();
+
+            const nameInput = fixture.nativeElement.querySelector(
+                '#wizard-account-name'
+            ) as HTMLInputElement | null;
+            expect(nameInput?.hasAttribute('autoFocus')).toBe(false);
+
+            component.accountName.set('Safe Balance');
+            component.initialBalance.set('abc');
+            component.handleStandardAccountCreate(false);
+
+            const created: IAccount = accountCreatedSpy.mock.calls[0]![0];
+            expect(created.openingBalance).toBe(0);
+            expect(created.clearedBalance).toBe(0);
         });
 
         it('should handle account creation with import selected', () => {

@@ -200,6 +200,7 @@ describe('LoanDetailsFormComponent', () => {
             expect(details?.termMonths).toBe(360);
             expect(details?.monthlyPayment).toBe(101337);
             expect(details?.paymentDueDay).toBe(1);
+            expect(details?.startDate).toBe('2025-01-01');
 
             const metadata = details?.metadata as IMortgageMetadata;
             expect(metadata).toBeDefined();

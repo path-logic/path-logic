@@ -24,6 +24,7 @@ import {
     MobileViewport,
     Step1SelectType,
     Step2EnterDetails,
+    Step2LoanNoNestedForm,
     TabletViewport
 } from './account-form.component.stories';
 
@@ -201,5 +202,11 @@ describe('AccountFormComponent (Storybook Interaction Spec Wrapper)', () => {
         fixture.detectChanges();
         expect(LightMode).toBeDefined();
         expect(fixture.nativeElement.textContent).toContain('Select Account Type');
+    });
+
+    it('executes Step2LoanNoNestedForm story interaction test', async () => {
+        fixture.detectChanges();
+        await Step2LoanNoNestedForm.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.nativeElement.querySelectorAll('form form').length).toBe(0);
     });
 });

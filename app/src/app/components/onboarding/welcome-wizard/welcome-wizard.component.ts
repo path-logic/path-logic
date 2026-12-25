@@ -263,7 +263,8 @@ export class WelcomeWizardComponent {
 
         try {
             const now = new Date().toISOString() as ISODateString;
-            let val = parseFloat(this.initialBalance() || '0');
+            const parsedVal = parseFloat(this.initialBalance() || '0');
+            let val = Number.isNaN(parsedVal) ? 0 : parsedVal;
 
             if (type === AccountType.Credit) {
                 val = -Math.abs(val);
@@ -278,6 +279,7 @@ export class WelcomeWizardComponent {
                 name: this.accountName().trim(),
                 type: type,
                 institutionName: '',
+                openingBalance: balanceCents,
                 clearedBalance: balanceCents,
                 pendingBalance: balanceCents,
                 isActive: true,

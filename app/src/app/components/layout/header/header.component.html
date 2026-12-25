@@ -167,12 +167,14 @@
                         </div>
                         <!-- Menu actions -->
                         <div class="space-y-1">
-                            <button
-                                type="button"
+                            <a
+                                routerLink="/settings"
+                                data-testid="header-profile-settings-link"
+                                (click)="showUserMenu.set(false); showMobileMenu.set(false)"
                                 class="w-full text-left px-3.5 py-2.5 min-h-[42px] rounded-xl flex items-center text-sm font-medium hover:bg-surface-100 dark:hover:bg-surface-800 bg-transparent shadow-none cursor-pointer text-surface-700 dark:text-surface-200 transition-colors"
                             >
                                 Profile Settings
-                            </button>
+                            </a>
                             <button
                                 type="button"
                                 (click)="handleSignOut()"

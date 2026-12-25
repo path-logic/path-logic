@@ -24,7 +24,13 @@ import { SyncService } from '../../services/sync/sync.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UserSettingsStore } from '../../services/user-settings-store/user-settings.store';
 import { DashboardComponent } from './dashboard.component';
-import { DarkMode, Default, HeroAccountLayout, LightMode } from './dashboard.component.stories';
+import {
+    DarkMode,
+    Default,
+    HeroAccountLayout,
+    LightMode,
+    QuickSearchFiltering
+} from './dashboard.component.stories';
 
 describe('DashboardComponent (Storybook Interaction Spec Wrapper)', () => {
     let fixture: ComponentFixture<DashboardComponent>;
@@ -267,5 +273,11 @@ describe('DashboardComponent (Storybook Interaction Spec Wrapper)', () => {
         fixture.detectChanges();
         expect(LightMode).toBeDefined();
         expect(fixture.nativeElement.textContent).toContain('Portfolio Overview');
+    });
+
+    it('executes QuickSearchFiltering story interaction test', async () => {
+        fixture.detectChanges();
+        await QuickSearchFiltering.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.componentInstance.searchQuery()).toBe('');
     });
 });

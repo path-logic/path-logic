@@ -4,11 +4,13 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     inject,
     input,
     output,
     signal
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { FormGroup } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -37,11 +39,14 @@ import { FormGuideComponent } from '../../ui/form-guide/form-guide.component';
 })
 export class LoanDetailsFormComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
+    private readonly destroyRef = inject(DestroyRef);
 
     // Inputs
     readonly type = input.required<AccountType>();
     /** When false, hides the built-in Back/Submit footer (used when dialog provides its own footer). */
     readonly showFooter = input(true);
+    /** When true, omits outer card chrome so it renders cleanly inside an existing page/card container. */
+    readonly embedded = input(false);
 
     // Outputs
     readonly backClicked = output();
@@ -153,9 +158,29 @@ export class LoanDetailsFormComponent implements OnInit {
         });
 
         this.isValid.set(this.loanForm.valid);
-        this.loanForm.statusChanges.subscribe(() => {
+        this.loanForm.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
             this.isValid.set(this.loanForm.valid);
         });
+    }
+
+    private formatIsoDateOnly(rawDate: unknown): ISODateString {
+        if (typeof rawDate === 'string') {
+            const trimmed = rawDate.trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+                return trimmed.slice(0, 10) as ISODateString;
+            }
+            if (trimmed.length > 0) {
+                const parsed = new Date(trimmed);
+                if (!Number.isNaN(parsed.getTime())) {
+                    return parsed.toISOString().slice(0, 10) as ISODateString;
+                }
+            }
+        }
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}` as ISODateString;
     }
 
     private getDefaultName(accountType: AccountType): string {
@@ -209,7 +234,7 @@ export class LoanDetailsFormComponent implements OnInit {
                 termMonths: parseInt(vals.termMonths, 10),
                 monthlyPayment: Math.round(parseFloat(vals.monthlyPayment) * 100),
                 paymentDueDay: parseInt(vals.paymentDueDay, 10),
-                startDate: new Date(vals.startDate).toISOString() as ISODateString
+                startDate: this.formatIsoDateOnly(vals.startDate)
             };
 
             // Metadata
