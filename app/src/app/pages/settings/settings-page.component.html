@@ -524,6 +524,39 @@
 
             <!-- ── Right / Secondary Column (Preferences & System Info) ─ -->
             <div class="lg:col-span-5 space-y-6">
+                <!-- ── Ledger Categories Card ────────────────────────── -->
+                <section
+                    class="bg-surface-0 border border-surface-200/80 rounded-2xl p-6 sm:p-7 shadow-xs space-y-4"
+                >
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"
+                            >
+                                <i class="pi pi-tags text-lg" aria-hidden="true"></i>
+                            </div>
+                            <div class="space-y-0.5">
+                                <h2
+                                    class="text-sm font-black uppercase tracking-wider text-surface-900"
+                                >
+                                    Transaction Categories
+                                </h2>
+                                <p class="text-xs text-surface-500 font-medium">
+                                    Manage parent groups &amp; subcategories
+                                </p>
+                            </div>
+                        </div>
+                        <a
+                            id="settings-manage-categories-link"
+                            href="/categories"
+                            class="h-10 px-4 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-2 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                            <span>Manage</span>
+                            <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </section>
+
                 <!-- ── Appearance Card ───────────────────────────────── -->
                 <section
                     class="bg-surface-0 border border-surface-200/80 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5"

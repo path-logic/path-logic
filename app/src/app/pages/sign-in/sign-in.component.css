@@ -73,7 +73,14 @@
     color: var(--pl-text-muted);
 }
 
-/* Sign-In Button */
+/* Sign-In & Demo Actions */
+.auth-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
 .sign-in-button {
     width: 100%;
     display: flex;
@@ -107,6 +114,62 @@
 
 .sign-in-button:disabled {
     opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    margin: 0.125rem 0;
+}
+
+.auth-divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--pl-border-subtle);
+}
+
+.auth-divider-text {
+    font-size: 0.5625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--pl-text-muted);
+}
+
+.demo-mode-button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    padding: 0.75rem 1.5rem;
+    border: 1px dashed var(--pl-border-subtle);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--pl-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 80ms ease-out;
+}
+
+.demo-mode-button:focus-visible {
+    outline: 2px solid var(--pl-accent-violet);
+    outline-offset: 2px;
+}
+
+.demo-mode-button:hover:not(:disabled) {
+    background: var(--pl-bg-surface);
+    color: var(--pl-text-primary);
+    border-style: solid;
+    border-color: var(--pl-accent-violet);
+}
+
+.demo-mode-button:disabled {
+    opacity: 0.6;
     cursor: not-allowed;
 }
 

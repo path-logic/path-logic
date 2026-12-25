@@ -1,0 +1,39 @@
+{
+    "$schema": "../node_modules/@angular/service-worker/config/schema.json",
+    "index": "/index.html",
+    "assetGroups": [
+        {
+            "name": "app-shell",
+            "installMode": "prefetch",
+            "updateMode": "prefetch",
+            "resources": {
+                "files": ["/favicon.ico", "/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+            }
+        },
+        {
+            "name": "sqljs-wasm",
+            "installMode": "prefetch",
+            "updateMode": "prefetch",
+            "resources": {
+                "files": ["/assets/sqljs/**"]
+            }
+        },
+        {
+            "name": "static-assets",
+            "installMode": "prefetch",
+            "updateMode": "lazy",
+            "resources": {
+                "files": [
+                    "/**/*.svg",
+                    "/**/*.png",
+                    "/**/*.webp",
+                    "/**/*.ico",
+                    "/**/*.woff",
+                    "/**/*.woff2",
+                    "/**/*.ttf"
+                ],
+                "urls": ["https://fonts.googleapis.com/**", "https://fonts.gstatic.com/**"]
+            }
+        }
+    ]
+}

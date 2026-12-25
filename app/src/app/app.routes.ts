@@ -92,6 +92,13 @@ export const appRoutes: Routes = [
                 ]
             },
             {
+                path: 'categories',
+                loadComponent: () =>
+                    import('./pages/categories/categories-page.component').then(
+                        m => m.CategoriesPageComponent
+                    )
+            },
+            {
                 path: 'settings',
                 children: [
                     {

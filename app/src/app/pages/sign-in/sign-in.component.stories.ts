@@ -1,7 +1,10 @@
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { AuthService } from '../../services/auth/auth.service';
+import { DemoModeService } from '../../services/demo-mode/demo-mode.service';
 import { FirebaseService } from '../../services/firebase/firebase.service';
 import { SignInComponent } from './sign-in.component';
 
@@ -11,7 +14,7 @@ import { SignInComponent } from './sign-in.component';
  */
 class MockAuthService {
     async signInWithGoogle(): Promise<void> {
-        return new Promise(resolve => setTimeout(resolve, 800));
+        return new Promise(resolve => setTimeout(resolve, 400));
     }
 }
 
@@ -20,7 +23,7 @@ class MockAuthServiceError {
         return new Promise((_, reject) => {
             setTimeout(() => {
                 reject(new Error('Firebase: Error (auth/popup-closed-by-user).'));
-            }, 800);
+            }, 400);
         });
     }
 }
@@ -30,10 +33,16 @@ class MockAuthServiceNetworkError {
         return new Promise((_, reject) => {
             setTimeout(() => {
                 reject(new Error('Firebase: Error (auth/network-request-failed).'));
-            }, 800);
+            }, 400);
         });
     }
 }
+
+const createMockDemoModeService = () => ({
+    isDemoMode: signal<boolean>(false),
+    startDemoSession: fn(async () => new Promise<void>(resolve => setTimeout(resolve, 200))),
+    exitDemoSession: fn()
+});
 
 const meta: Meta<SignInComponent> = {
     title: 'Auth/SignInComponent',
@@ -42,8 +51,9 @@ const meta: Meta<SignInComponent> = {
     decorators: [
         applicationConfig({
             providers: [
-                // Provide a dummy FirebaseService just in case
-                { provide: FirebaseService, useValue: {} }
+                provideRouter([]),
+                { provide: FirebaseService, useValue: {} },
+                { provide: DemoModeService, useValue: createMockDemoModeService() }
             ]
         })
     ],
@@ -63,7 +73,14 @@ export const Default: Story = {
         applicationConfig({
             providers: [{ provide: AuthService, useClass: MockAuthService }]
         })
-    ]
+    ],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(
+            canvas.getByRole('button', { name: /continue with google/i })
+        ).toBeInTheDocument();
+        await expect(canvas.getByRole('button', { name: /try demo mode/i })).toBeInTheDocument();
+    }
 };
 
 /**
@@ -79,10 +96,25 @@ export const InteractiveLogin: Story = {
         const canvas = within(canvasElement);
         const button = canvas.getByRole('button', { name: /continue with google/i });
         await userEvent.click(button);
-        // Verify loading state appears
         await expect(canvas.getByText(/authenticating/i)).toBeInTheDocument();
-        // Wait for it to finish (MockAuthService takes 800ms)
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+};
+
+/**
+ * Simulates a user launching Demo Mode directly from `/sign-in`.
+ */
+export const TryDemoMode: Story = {
+    decorators: [
+        applicationConfig({
+            providers: [{ provide: AuthService, useClass: MockAuthService }]
+        })
+    ],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const demoButton = canvas.getByRole('button', { name: /try demo mode/i });
+        await userEvent.click(demoButton);
+        await new Promise(resolve => setTimeout(resolve, 300));
     }
 };
 
@@ -97,9 +129,8 @@ export const PopupClosedError: Story = {
     ],
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        await userEvent.click(canvas.getByRole('button'));
-        // Wait for error to appear
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await userEvent.click(canvas.getByRole('button', { name: /continue with google/i }));
+        await new Promise(resolve => setTimeout(resolve, 500));
         await expect(canvas.getByText(/sign-in cancelled/i)).toBeInTheDocument();
     }
 };
@@ -115,8 +146,8 @@ export const NetworkError: Story = {
     ],
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        await userEvent.click(canvas.getByRole('button'));
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await userEvent.click(canvas.getByRole('button', { name: /continue with google/i }));
+        await new Promise(resolve => setTimeout(resolve, 500));
         await expect(canvas.getByText(/network error/i)).toBeInTheDocument();
     }
 };
