@@ -13,7 +13,7 @@
 >
     <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto bg-surface-0 dark:bg-surface-950">
         <!-- Status Progress (Top scanning indicator for folder search) -->
-        @if (importExportService.isScanning() && step() === 'scan') {
+        @if (importExportService.isScanning() && step() === ImportDialogStep.Scan) {
             <div class="space-y-2 py-4">
                 <p class="text-xs font-mono text-primary font-semibold animate-pulse">
                     {{ statusMessage() }}
@@ -27,7 +27,7 @@
         }
 
         <!-- Step 1: Choose the export package to import -->
-        @if (step() === 'scan' && !importExportService.isScanning()) {
+        @if (step() === ImportDialogStep.Scan && !importExportService.isScanning()) {
             <div class="space-y-4">
                 <div class="flex items-center justify-between">
                     <p
@@ -91,8 +91,8 @@
             </div>
         }
 
-        <!-- Step 1.5: Corruption Recovery Mode (if integrity issues detected) -->
-        @if (step() === 'recovery' && selectedFolder() && corruptionReport()) {
+        <!-- Step 1.5: Corruption Recovery Mode (if integrity issues detected after key verification) -->
+        @if (step() === ImportDialogStep.Recovery && selectedFolder() && corruptionReport()) {
             <app-corruption-recovery-dialog
                 [folderName]="selectedFolder()!.folderName"
                 [report]="corruptionReport()!"
@@ -100,8 +100,8 @@
             ></app-corruption-recovery-dialog>
         }
 
-        <!-- Step 2: Select what to import from that export package -->
-        @if (step() === 'inspect' && selectedMetadata()) {
+        <!-- Step 2: Enter decryption key, verify integrity, and select what to import -->
+        @if (step() === ImportDialogStep.Inspect && selectedMetadata()) {
             <div class="space-y-6">
                 <!-- Package Overview Header -->
                 <div
@@ -115,28 +115,51 @@
                             {{ selectedFolder()?.folderName }}
                         </p>
                     </div>
-                    <span
-                        class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center"
-                    >
-                        <i class="pi pi-check-circle mr-1" aria-hidden="true"></i> Binary Integrity
-                        Passed
-                    </span>
+                    @if (isVerified()) {
+                        <span
+                            class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center"
+                        >
+                            <i class="pi pi-check-circle mr-1" aria-hidden="true"></i> Binary
+                            Integrity Passed
+                        </span>
+                    } @else {
+                        <span
+                            class="px-2.5 py-1 rounded text-xs font-bold bg-surface-200/60 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-300 dark:border-surface-700 flex items-center"
+                        >
+                            <i class="pi pi-lock mr-1" aria-hidden="true"></i> Pending Key
+                            Verification
+                        </span>
+                    }
                 </div>
 
                 <!-- Package Decryption Passphrase Entry -->
                 <div
                     class="space-y-2 p-4 rounded-md bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-800"
                 >
-                    <label
-                        for="import-passphrase"
-                        class="block text-[10px] font-bold uppercase tracking-widest text-surface-600 dark:text-surface-400"
-                    >
-                        Package Decryption Key
-                    </label>
+                    <div class="flex items-center justify-between">
+                        <label
+                            for="import-passphrase"
+                            class="block text-[10px] font-bold uppercase tracking-widest text-surface-600 dark:text-surface-400"
+                        >
+                            Package Decryption Key
+                        </label>
+                        <button
+                            pButton
+                            label="Verify Package"
+                            icon="pi pi-shield"
+                            class="p-button-outlined p-button-sm"
+                            [loading]="isVerifying()"
+                            [disabled]="
+                                isVerifying() || !passphrase() || passphrase().trim().length === 0
+                            "
+                            (click)="verifySelectedFolder()"
+                            aria-label="Verify package decryption key and checksums"
+                        ></button>
+                    </div>
                     <p-password
                         inputId="import-passphrase"
                         [ngModel]="passphrase()"
-                        (ngModelChange)="passphrase.set($event)"
+                        (ngModelChange)="onPassphraseChange($event)"
                         [toggleMask]="true"
                         [feedback]="false"
                         styleClass="w-full"
@@ -145,7 +168,8 @@
                         ariaLabel="Package Decryption Key"
                     ></p-password>
                     <p class="text-[11px] text-surface-500 dark:text-surface-400">
-                        Enter the key used to encrypt this backup package when it was exported.
+                        Enter the key used to encrypt this backup package. Integrity checksums and
+                        decryption are verified before restoring.
                     </p>
                 </div>
 
@@ -317,7 +341,7 @@
         }
 
         <!-- Step 3: The import process -->
-        @if (step() === 'importing') {
+        @if (step() === ImportDialogStep.Importing) {
             <div class="space-y-4 py-8 text-center">
                 <i
                     class="pi pi-cloud-download text-4xl text-primary animate-bounce"
@@ -339,13 +363,13 @@
 
     <ng-template pTemplate="footer">
         <div class="flex items-center justify-end gap-3 w-full pt-2">
-            @if (step() === 'inspect') {
+            @if (step() === ImportDialogStep.Inspect) {
                 <button
                     pButton
                     label="Back"
                     icon="pi pi-chevron-left"
                     class="p-button-outlined p-button-secondary border-surface-300 text-surface-700 dark:text-surface-200"
-                    (click)="step.set('scan')"
+                    (click)="step.set(ImportDialogStep.Scan)"
                     aria-label="Back to package selection"
                 ></button>
                 <button
@@ -355,13 +379,14 @@
                     class="p-button-primary font-bold"
                     (click)="executeImport()"
                     [disabled]="
+                        isVerifying() ||
                         options.selectedAccountIdsToImport.length === 0 ||
                         !passphrase() ||
                         passphrase().trim().length === 0
                     "
                     aria-label="Execute Import"
                 ></button>
-            } @else if (step() === 'importing') {
+            } @else if (step() === ImportDialogStep.Importing) {
                 <!-- No footer buttons while importing process runs -->
             } @else {
                 <button

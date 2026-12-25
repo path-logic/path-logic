@@ -1,9 +1,12 @@
 import type {
     IAccount,
     ICategory,
+    ICreditCardDetails,
+    ILoanDetails,
     IPayee,
     IRecurringSchedule,
-    ITransaction
+    ITransaction,
+    ITransfer
 } from '../../domain/types';
 import { QIFExporter } from '../../parsers/QIFExporter';
 import { computeSHA256, decryptPayload, encryptPayload } from '../crypto/payload-cipher';
@@ -32,6 +35,9 @@ export async function createExportPackage(
         categories: Array<ICategory>;
         payees: Array<IPayee>;
         recurringSchedules: Array<IRecurringSchedule>;
+        transfers?: Array<ITransfer>;
+        loanDetails?: Record<string, ILoanDetails>;
+        creditCardDetails?: Record<string, ICreditCardDetails>;
         featureFlags: Record<string, boolean>;
         userSettings: Record<string, unknown>;
     },
@@ -42,13 +48,20 @@ export async function createExportPackage(
     const createdAt = new Date().toISOString();
     const files: Array<{ filename: string; encryptedContent: string; mimeType: string }> = [];
     const accountMetas: Array<IExportAccountMetadata> = [];
+    const usedFilenames = new Set<string>();
+
+    const collectedLoanDetails: Record<string, ILoanDetails> = {
+        ...(ancillaryData.loanDetails ?? {})
+    };
+    const collectedCreditCardDetails: Record<string, ICreditCardDetails> = {
+        ...(ancillaryData.creditCardDetails ?? {})
+    };
 
     let combinedHashes = '';
 
     // 1. Process Ledgers to QIF + Encrypt
     for (const item of accounts) {
-        const snakeName = toSnakeCase(item.account.name);
-        const qifFilename = `${snakeName}.qif.enc`;
+        const qifFilename = buildUniqueAccountFilename(item.account, usedFilenames);
         const qifText = QIFExporter.exportAccount(item.account, item.transactions);
 
         const encryptedQif = await encryptPayload(qifText, passphrase);
@@ -61,7 +74,16 @@ export async function createExportPackage(
             mimeType: 'text/plain'
         });
 
-        const totalBalance = item.transactions.reduce((acc, tx) => acc + tx.totalAmount, 0);
+        const openingBalance = item.account.openingBalance ?? 0;
+        const txSum = item.transactions.reduce((acc, tx) => acc + tx.totalAmount, 0);
+        const totalBalance = openingBalance + txSum;
+
+        if (item.account.loanDetails) {
+            collectedLoanDetails[item.account.id] = item.account.loanDetails;
+        }
+        if (item.account.creditCardDetails) {
+            collectedCreditCardDetails[item.account.id] = item.account.creditCardDetails;
+        }
 
         accountMetas.push({
             id: item.account.id,
@@ -70,18 +92,32 @@ export async function createExportPackage(
             snakeCaseFilename: qifFilename,
             transactionCount: item.transactions.length,
             balanceCents: totalBalance,
+            ...(openingBalance !== 0 ? { openingBalance } : {}),
+            ...(item.account.loanDetails ? { loanDetails: item.account.loanDetails } : {}),
+            ...(item.account.creditCardDetails
+                ? { creditCardDetails: item.account.creditCardDetails }
+                : {}),
             sha256
         });
     }
 
     // 2. Process Ancillary Settings (Sanitized & Encrypted)
-    const ancillaryText = AncillarySerializer.serialize({
+    const ancillaryPayload: IAncillaryPayload = {
         categories: ancillaryData.categories,
         payees: ancillaryData.payees,
         recurringSchedules: ancillaryData.recurringSchedules,
+        ...(ancillaryData.transfers ? { transfers: ancillaryData.transfers } : {}),
+        ...(Object.keys(collectedLoanDetails).length > 0
+            ? { loanDetails: collectedLoanDetails }
+            : {}),
+        ...(Object.keys(collectedCreditCardDetails).length > 0
+            ? { creditCardDetails: collectedCreditCardDetails }
+            : {}),
         featureFlags: ancillaryData.featureFlags,
         userSettings: ancillaryData.userSettings
-    });
+    };
+
+    const ancillaryText = AncillarySerializer.serialize(ancillaryPayload);
 
     const encryptedAncillary = await encryptPayload(ancillaryText, passphrase);
     const ancillarySha256 = await computeSHA256(encryptedAncillary);
@@ -139,4 +175,22 @@ export function toSnakeCase(name: string): string {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Builds a collision-free QIF export filename by appending a short account ID suffix.
+ */
+function buildUniqueAccountFilename(account: IAccount, usedFilenames: Set<string>): string {
+    const baseName = toSnakeCase(account.name) || 'account';
+    const idSlug = toSnakeCase(account.id);
+    const shortId = idSlug.slice(-8) || 'acct';
+
+    let candidate = `${baseName}_${shortId}.qif.enc`;
+    let suffix = 1;
+    while (usedFilenames.has(candidate)) {
+        candidate = `${baseName}_${shortId}_${suffix}.qif.enc`;
+        suffix++;
+    }
+    usedFilenames.add(candidate);
+    return candidate;
 }

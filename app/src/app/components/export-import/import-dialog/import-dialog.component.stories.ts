@@ -6,7 +6,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import type { ICorruptionReport, IExportFolderSummary } from '../../../core/export-import';
 import { ImportExportService } from '../../../services/import-export/import-export.service';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
-import { ImportDialogComponent } from './import-dialog.component';
+import { ImportDialogComponent, ImportDialogStep } from './import-dialog.component';
 
 const mockFolders: Array<IExportFolderSummary> = [
     {
@@ -96,7 +96,7 @@ export const ScanningStep: Story = {
     render: args => ({
         props: args,
         onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set('scan');
+            comp.step.set(ImportDialogStep.Scan);
             comp.availableFolders.set(mockFolders);
         }
     }),
@@ -116,7 +116,7 @@ export const InspectionStep: Story = {
     render: args => ({
         props: args,
         onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set('inspect');
+            comp.step.set(ImportDialogStep.Inspect);
             comp.selectedFolder.set(mockFolders[0]!);
             comp.selectedMetadata.set(mockFolders[0]!.metadata!);
             comp.options.selectedAccountIdsToImport = ['acc-1'];
@@ -125,7 +125,7 @@ export const InspectionStep: Story = {
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(body.getByText(/Selected Package/i)).toBeInTheDocument();
-        await expect(body.getByText(/Binary Integrity Passed/i)).toBeInTheDocument();
+        await expect(body.getByText(/Pending Key Verification/i)).toBeInTheDocument();
         await expect(body.getByText(/Ancillary Settings Import/i)).toBeInTheDocument();
 
         const passphraseInput =
@@ -149,7 +149,7 @@ export const ImportingStep: Story = {
     render: args => ({
         props: args,
         onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set('importing');
+            comp.step.set(ImportDialogStep.Importing);
             comp.statusMessage.set('Importing selected ledgers and settings...');
         }
     }),

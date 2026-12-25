@@ -1,3 +1,4 @@
+import type { ISplit } from '@core';
 import type { Database, SqlValue } from 'sql.js';
 
 import { SQL_QUERIES } from '../storage/SQLiteAdapter';
@@ -9,9 +10,9 @@ import { SQL_QUERIES } from '../storage/SQLiteAdapter';
  * "mine" = local version, "theirs" = remote (Drive) version.
  *
  * A true conflict occurs when BOTH local and remote updatedAt timestamps
- * are newer than the last Drive sync time. LWW cannot auto-resolve these
- * without potentially discarding user intent, so they are surfaced in the
- * conflict resolution modal.
+ * are newer than the last Drive sync time AND their contents differ.
+ * LWW cannot auto-resolve these without potentially discarding user intent,
+ * so they are surfaced in the conflict resolution modal.
  */
 export interface ITransactionConflict {
     id: string;
@@ -29,6 +30,8 @@ export interface IConflictSide {
     accountId: string;
     payeeId: string;
     importHash: string | null;
+    linkedTransferId?: string | null;
+    splits?: Array<ISplit>;
     updatedAt: string;
 }
 
@@ -38,55 +41,245 @@ export interface IConflictSide {
 export interface IMergeResult {
     /** Records where remote was newer and was silently applied (LWW). */
     mergedCount: number;
-    /** Transactions where BOTH sides changed since last Drive sync. */
+    /** Transactions where BOTH sides changed since last Drive sync with differing content. */
     conflicts: Array<ITransactionConflict>;
 }
 
-// ── Internal types ────────────────────────────────────────────────────────────
+// ── Explicit column schemas (eliminates fragile SELECT * positional indexing) ──
 
-interface IMergeable {
+const CATEGORY_COLUMNS = [
+    'id',
+    'parentId',
+    'name',
+    'description',
+    'isActive',
+    'isDeleted',
+    'clientId',
+    'createdAt',
+    'updatedAt'
+] as const;
+
+const CATEGORY_ALIAS_COLUMNS = ['alias', 'categoryId'] as const;
+
+const PAYEE_COLUMNS = [
+    'id',
+    'name',
+    'address',
+    'city',
+    'state',
+    'zipCode',
+    'latitude',
+    'longitude',
+    'website',
+    'phone',
+    'notes',
+    'defaultCategoryId',
+    'isDeleted',
+    'clientId',
+    'createdAt',
+    'updatedAt'
+] as const;
+
+const ACCOUNT_COLUMNS = [
+    'id',
+    'name',
+    'type',
+    'institutionName',
+    'isActive',
+    'deletedAt',
+    'isDeleted',
+    'clientId',
+    'createdAt',
+    'updatedAt',
+    'accountNumber',
+    'abbreviation',
+    'openingBalance',
+    'openingDate',
+    'notes',
+    'isFavorite',
+    'isTaxRelated',
+    'linkedAccountId',
+    'creditCardDetails'
+] as const;
+
+const LOAN_DETAILS_COLUMNS = [
+    'account_id',
+    'original_amount',
+    'interest_rate',
+    'term_months',
+    'monthly_payment',
+    'payment_due_day',
+    'start_date',
+    'metadata',
+    'isDeleted',
+    'clientId',
+    'created_at',
+    'updated_at',
+    'principal_and_interest_payment',
+    'balloon_amount',
+    'payment_frequency',
+    'compounding_frequency',
+    'is_adjustable_rate',
+    'next_rate_adjustment_date',
+    'next_adjustment_rate',
+    'linked_asset_account_id',
+    'interest_category_id'
+] as const;
+
+const TRANSACTION_COLUMNS = [
+    'id',
+    'accountId',
+    'payeeId',
+    'date',
+    'payee',
+    'memo',
+    'totalAmount',
+    'status',
+    'checkNumber',
+    'importHash',
+    'linkedTransferId',
+    'isDeleted',
+    'deletedAt',
+    'clientId',
+    'createdAt',
+    'updatedAt'
+] as const;
+
+const SPLIT_COLUMNS = [
+    'id',
+    'transactionId',
+    'categoryId',
+    'memo',
+    'amount',
+    'isDeleted',
+    'deletedAt',
+    'clientId',
+    'updatedAt'
+] as const;
+
+const TRANSFER_COLUMNS = [
+    'id',
+    'date',
+    'amount',
+    'fromAccountId',
+    'toAccountId',
+    'fromTransactionId',
+    'toTransactionId',
+    'fromAccountNameSnapshot',
+    'toAccountNameSnapshot',
+    'memo',
+    'isDeleted',
+    'deletedAt',
+    'clientId',
+    'createdAt',
+    'updatedAt'
+] as const;
+
+const RECURRING_SCHEDULE_COLUMNS = [
+    'id',
+    'accountId',
+    'payee',
+    'amount',
+    'type',
+    'frequency',
+    'paymentMethod',
+    'startDate',
+    'endDate',
+    'nextDueDate',
+    'lastOccurredDate',
+    'memo',
+    'autoPost',
+    'isActive',
+    'isDeleted',
+    'clientId',
+    'createdAt',
+    'updatedAt'
+] as const;
+
+const RECURRING_SPLIT_COLUMNS = [
+    'id',
+    'scheduleId',
+    'categoryId',
+    'memo',
+    'amount',
+    'isDeleted',
+    'clientId',
+    'updatedAt'
+] as const;
+
+const USER_SETTINGS_COLUMNS = ['key', 'value', 'updatedAt'] as const;
+
+type SqlRowRecord = Record<string, SqlValue>;
+
+interface IFlatTableConfig {
+    tableName: string;
+    columns: ReadonlyArray<string>;
+    pkColumn: string;
+    updatedAtColumn: string;
+    orderBy?: string;
+}
+
+interface ITransactionRow {
     id: string;
-    updatedAt: string;
+    accountId: string;
+    payeeId: string;
+    date: string;
+    payee: string;
+    memo: string;
+    totalAmount: number;
+    status: string;
+    checkNumber: string | null;
+    importHash: string;
+    linkedTransferId: string | null;
     isDeleted: number;
-    clientId: string;
-    createdAt?: string;
-    accountId?: string;
-    payeeId?: string;
-    date?: string;
-    payee?: string;
-    memo?: string;
-    totalAmount?: number;
-    status?: string;
-    checkNumber?: string | null;
-    importHash?: string;
-    categoryId?: string;
-    transactionId?: string;
-    scheduleId?: string;
-    name?: string;
-    type?: string;
-    institutionName?: string;
-    isActive?: number;
-    deletedAt?: string;
-    address?: string;
-    city?: string;
-    state?: string;
-    zipCode?: string;
-    latitude?: number;
-    longitude?: number;
-    website?: string;
-    phone?: string;
-    notes?: string;
-    defaultCategoryId?: string;
-    parentId?: string;
-    description?: string;
-    frequency?: string;
-    paymentMethod?: string;
-    startDate?: string;
-    endDate?: string;
-    nextDueDate?: string;
-    lastOccurredDate?: string;
-    autoPost?: number;
-    amount?: number;
+    deletedAt: string | null;
+    clientId: string | null;
+    createdAt: string | null;
+    updatedAt: string;
+}
+
+interface ISplitRow {
+    id: string;
+    transactionId: string;
+    categoryId: string | null;
+    memo: string | null;
+    amount: number;
+    isDeleted: number;
+    deletedAt: string | null;
+    clientId: string | null;
+    updatedAt: string;
+}
+
+interface IScheduleRow {
+    id: string;
+    accountId: string;
+    payee: string;
+    amount: number;
+    type: string;
+    frequency: string;
+    paymentMethod: string;
+    startDate: string;
+    endDate: string | null;
+    nextDueDate: string;
+    lastOccurredDate: string | null;
+    memo: string;
+    autoPost: number;
+    isActive: number;
+    isDeleted: number;
+    clientId: string | null;
+    createdAt: string | null;
+    updatedAt: string;
+}
+
+interface IRecurringSplitRow {
+    id: string;
+    scheduleId: string;
+    categoryId: string | null;
+    memo: string | null;
+    amount: number;
+    isDeleted: number;
+    clientId: string | null;
+    updatedAt: string;
 }
 
 // ── Engine ────────────────────────────────────────────────────────────────────
@@ -96,9 +289,14 @@ interface IMergeable {
  *
  * Strategy:
  *   - New remote records → inserted locally (no conflict)
- *   - Remote newer than lastSyncTime, local unchanged → LWW: apply remote
- *   - BOTH modified since lastSyncTime → conflict: return to caller for resolution
- *   - Local newer, remote unchanged → keep local (no action)
+ *   - Identical content on both sides → no-op (prevents first-sync conflict storms)
+ *   - Non-transaction tables:
+ *       * Remote changed since lastSyncTime, local unchanged → apply remote
+ *       * Both changed since lastSyncTime (including lastSyncTime === 0) → true LWW (remoteMs >= localMs wins)
+ *   - Transactions:
+ *       * Remote changed since lastSyncTime, local unchanged → apply remote
+ *       * Both changed since lastSyncTime AND contents differ (including lastSyncTime === 0) → conflict
+ *       * Local newer, remote unchanged → keep local
  */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class
 export class SQLiteMergeEngine {
@@ -111,7 +309,7 @@ export class SQLiteMergeEngine {
      * @param remoteDb       The remote Drive database instance
      * @param localDb        The local (primary) database instance
      * @param lastSyncTime   Unix ms timestamp of the last successful Drive sync.
-     *                       Pass 0 on first sync (treats all remote records as newer).
+     *                       Pass 0 on first sync.
      * @returns IMergeResult with the count of auto-merged records and any conflicts.
      */
     public static async mergeRemoteIntoLocal(
@@ -122,80 +320,200 @@ export class SQLiteMergeEngine {
         let mergedCount = 0;
         const conflicts: Array<ITransactionConflict> = [];
 
-        // Merge in dependency order:
-        // 1. Categories (referenced by payees, splits, schedules)
-        // 2. Payees (referenced by transactions, schedules)
-        // 3. Accounts (referenced by transactions, schedules)
-        // 4. Transactions & Splits
-        // 5. Recurring Schedules & Splits
-
-        mergedCount += this.mergeTable(
+        // Merge in foreign-key dependency order:
+        // 1. Categories (parent categories first)
+        mergedCount += this.mergeFlatTable(
             remoteDb,
             localDb,
-            'categories',
-            this.mapCategory,
-            lastSyncTime
-        );
-        mergedCount += this.mergeTable(remoteDb, localDb, 'payees', this.mapPayee, lastSyncTime);
-        mergedCount += this.mergeTable(
-            remoteDb,
-            localDb,
-            'accounts',
-            this.mapAccount,
+            {
+                tableName: 'categories',
+                columns: CATEGORY_COLUMNS,
+                pkColumn: 'id',
+                updatedAtColumn: 'updatedAt',
+                orderBy: 'CASE WHEN parentId IS NULL THEN 0 ELSE 1 END, id ASC'
+            },
             lastSyncTime
         );
 
+        // 2. Category Aliases
+        mergedCount += this.mergeCategoryAliases(remoteDb, localDb);
+
+        // 3. Payees
+        mergedCount += this.mergeFlatTable(
+            remoteDb,
+            localDb,
+            {
+                tableName: 'payees',
+                columns: PAYEE_COLUMNS,
+                pkColumn: 'id',
+                updatedAtColumn: 'updatedAt'
+            },
+            lastSyncTime
+        );
+
+        // 4. Accounts (including all 9 extended metadata columns)
+        mergedCount += this.mergeFlatTable(
+            remoteDb,
+            localDb,
+            {
+                tableName: 'accounts',
+                columns: ACCOUNT_COLUMNS,
+                pkColumn: 'id',
+                updatedAtColumn: 'updatedAt'
+            },
+            lastSyncTime
+        );
+
+        // 5. Loan Details (keyed by account_id, timestamp updated_at)
+        mergedCount += this.mergeFlatTable(
+            remoteDb,
+            localDb,
+            {
+                tableName: 'loan_details',
+                columns: LOAN_DETAILS_COLUMNS,
+                pkColumn: 'account_id',
+                updatedAtColumn: 'updated_at'
+            },
+            lastSyncTime
+        );
+
+        // 6. Transactions & Splits (with conflict detection)
         const txResult = this.mergeTransactions(remoteDb, localDb, lastSyncTime);
         mergedCount += txResult.mergedCount;
         conflicts.push(...txResult.conflicts);
 
+        // 7. Transfers
+        mergedCount += this.mergeFlatTable(
+            remoteDb,
+            localDb,
+            {
+                tableName: 'transfers',
+                columns: TRANSFER_COLUMNS,
+                pkColumn: 'id',
+                updatedAtColumn: 'updatedAt'
+            },
+            lastSyncTime
+        );
+
+        // 8. Recurring Schedules & Recurring Splits
         mergedCount += this.mergeRecurringSchedules(remoteDb, localDb, lastSyncTime);
+
+        // 9. User Settings (keyed by key, timestamp updatedAt)
+        mergedCount += this.mergeFlatTable(
+            remoteDb,
+            localDb,
+            {
+                tableName: 'user_settings',
+                columns: USER_SETTINGS_COLUMNS,
+                pkColumn: 'key',
+                updatedAtColumn: 'updatedAt'
+            },
+            lastSyncTime
+        );
 
         return { mergedCount, conflicts };
     }
 
-    // ── Generic flat-table merger ─────────────────────────────────────────────
+    // ── Generic flat-table merger (true LWW) ──────────────────────────────────
 
-    private static mergeTable<T extends IMergeable>(
+    private static mergeFlatTable(
         remoteDb: Database,
         localDb: Database,
-        tableName: string,
-        mapper: (row: Array<SqlValue>) => T,
+        config: IFlatTableConfig,
         lastSyncTime: number
     ): number {
+        const { tableName, columns, pkColumn, updatedAtColumn, orderBy } = config;
+        if (!this.tableExists(remoteDb, tableName) || !this.tableExists(localDb, tableName)) {
+            return 0;
+        }
+
         let mergedCount = 0;
+        const colList = columns.join(', ');
+        const orderClause = orderBy ? ` ORDER BY ${orderBy}` : '';
+        const remoteRows = this.queryNamedRows(
+            remoteDb,
+            `SELECT ${colList} FROM ${tableName}${orderClause}`
+        );
 
-        const remoteResult = remoteDb.exec(`SELECT * FROM ${tableName} `);
-        if (remoteResult.length === 0 || !remoteResult[0]) return 0;
+        for (const remoteItem of remoteRows) {
+            const pkValue = remoteItem[pkColumn];
+            if (pkValue === null || pkValue === undefined) continue;
 
-        for (const row of remoteResult[0].values) {
-            if (!row) continue;
-            const remoteItem = mapper(row);
+            const localRows = this.queryNamedRows(
+                localDb,
+                `SELECT ${colList} FROM ${tableName} WHERE ${pkColumn} = ?`,
+                [pkValue]
+            );
 
-            const localResult = localDb.exec(`SELECT * FROM ${tableName} WHERE id = ? `, [
-                remoteItem.id
-            ]);
-
-            if (localResult.length === 0 || !localResult[0] || localResult[0].values.length === 0) {
-                // New record from remote — insert
-                this.insertItem(localDb, tableName, remoteItem);
+            const localItem = localRows[0];
+            if (!localItem) {
+                this.insertNamedRow(localDb, tableName, columns, remoteItem);
                 mergedCount++;
                 continue;
             }
 
-            const localRow = localResult[0].values[0];
-            if (!localRow) continue;
-            const localItem = mapper(localRow);
+            if (this.areFlatRowsEquivalent(localItem, remoteItem, columns, updatedAtColumn)) {
+                continue;
+            }
 
-            const remoteMs = new Date(remoteItem.updatedAt).getTime();
-            const localMs = new Date(localItem.updatedAt).getTime();
+            const remoteMs = this.toTimestampMs(remoteItem[updatedAtColumn]);
+            const localMs = this.toTimestampMs(localItem[updatedAtColumn]);
 
-            if (remoteMs > lastSyncTime && localMs <= lastSyncTime) {
-                // Remote changed since last sync, local unchanged → apply remote
-                this.updateItem(localDb, tableName, remoteItem);
+            const remoteChanged = remoteMs > lastSyncTime;
+            const localChanged = localMs > lastSyncTime;
+
+            if (
+                (remoteChanged && !localChanged) ||
+                (remoteChanged && localChanged && remoteMs >= localMs)
+            ) {
+                this.updateNamedRow(localDb, tableName, columns, pkColumn, remoteItem);
                 mergedCount++;
             }
-            // else: local is newer or both equal → keep local
+        }
+
+        return mergedCount;
+    }
+
+    // ── Category aliases merger ───────────────────────────────────────────────
+
+    private static mergeCategoryAliases(remoteDb: Database, localDb: Database): number {
+        if (
+            !this.tableExists(remoteDb, 'category_aliases') ||
+            !this.tableExists(localDb, 'category_aliases')
+        ) {
+            return 0;
+        }
+
+        let mergedCount = 0;
+        const colList = CATEGORY_ALIAS_COLUMNS.join(', ');
+        const remoteRows = this.queryNamedRows(remoteDb, `SELECT ${colList} FROM category_aliases`);
+
+        for (const remoteAlias of remoteRows) {
+            const alias = remoteAlias['alias'];
+            const categoryId = remoteAlias['categoryId'];
+            if (typeof alias !== 'string' || typeof categoryId !== 'string') continue;
+
+            // Ensure referenced category exists locally before inserting alias
+            const catExists = this.queryNamedRows(
+                localDb,
+                'SELECT id FROM categories WHERE id = ?',
+                [categoryId]
+            );
+            if (catExists.length === 0) continue;
+
+            const localRows = this.queryNamedRows(
+                localDb,
+                'SELECT alias, categoryId FROM category_aliases WHERE alias = ?',
+                [alias]
+            );
+
+            if (localRows.length === 0) {
+                localDb.run('INSERT INTO category_aliases (alias, categoryId) VALUES (?, ?)', [
+                    alias,
+                    categoryId
+                ]);
+                mergedCount++;
+            }
         }
 
         return mergedCount;
@@ -211,48 +529,58 @@ export class SQLiteMergeEngine {
         let mergedCount = 0;
         const conflicts: Array<ITransactionConflict> = [];
 
-        const remoteResult = remoteDb.exec(`SELECT * FROM transactions`);
-        if (remoteResult.length === 0 || !remoteResult[0]) return { mergedCount, conflicts };
+        if (
+            !this.tableExists(remoteDb, 'transactions') ||
+            !this.tableExists(localDb, 'transactions')
+        ) {
+            return { mergedCount, conflicts };
+        }
 
-        for (const row of remoteResult[0].values) {
-            if (!row) continue;
-            const remoteTx = this.mapTransaction(row);
+        const txColList = TRANSACTION_COLUMNS.join(', ');
+        const remoteRows = this.queryNamedRows(remoteDb, `SELECT ${txColList} FROM transactions`);
 
-            const localResult = localDb.exec(`SELECT * FROM transactions WHERE id = ? `, [
-                remoteTx.id
-            ]);
-            const existsLocally =
-                localResult.length > 0 &&
-                localResult[0] !== undefined &&
-                localResult[0].values.length > 0;
+        for (const remoteRecord of remoteRows) {
+            const remoteTx = this.toTransactionRow(remoteRecord);
+            const remoteSplits = this.fetchSplitsForTransaction(remoteDb, remoteTx.id);
 
-            if (!existsLocally) {
+            const localRows = this.queryNamedRows(
+                localDb,
+                `SELECT ${txColList} FROM transactions WHERE id = ?`,
+                [remoteTx.id]
+            );
+
+            const localRecord = localRows[0];
+            if (!localRecord) {
                 // New transaction from remote — insert directly
-                this.applyTransaction(localDb, remoteTx, remoteDb);
+                this.applyTransaction(localDb, remoteTx, remoteSplits);
                 mergedCount++;
                 continue;
             }
 
-            const localRow = localResult[0]?.values[0];
-            if (!localRow) continue;
-            const localTx = this.mapTransaction(localRow);
-            const remoteMs = new Date(remoteTx.updatedAt).getTime();
-            const localMs = new Date(localTx.updatedAt).getTime();
+            const localTx = this.toTransactionRow(localRecord);
+            const localSplits = this.fetchSplitsForTransaction(localDb, localTx.id);
+
+            // If contents are identical (including splits), skip — prevents first-sync conflict storms
+            if (this.areTransactionsEquivalent(localTx, localSplits, remoteTx, remoteSplits)) {
+                continue;
+            }
+
+            const remoteMs = this.toTimestampMs(remoteTx.updatedAt);
+            const localMs = this.toTimestampMs(localTx.updatedAt);
 
             const remoteChangedSinceSync = remoteMs > lastSyncTime;
             const localChangedSinceSync = localMs > lastSyncTime;
 
             if (remoteChangedSinceSync && localChangedSinceSync) {
-                // ── True conflict: BOTH sides changed since last Drive sync ──
-                // Surface to user for resolution instead of silently discarding.
+                // True conflict: BOTH sides changed since last Drive sync AND contents differ
                 conflicts.push({
                     id: remoteTx.id,
-                    mine: this.toConflictSide(localTx),
-                    theirs: this.toConflictSide(remoteTx)
+                    mine: this.toConflictSide(localTx, localSplits),
+                    theirs: this.toConflictSide(remoteTx, remoteSplits)
                 });
             } else if (remoteChangedSinceSync && !localChangedSinceSync) {
                 // Remote changed, local unchanged → apply remote (LWW)
-                this.applyTransaction(localDb, remoteTx, remoteDb);
+                this.applyTransaction(localDb, remoteTx, remoteSplits);
                 mergedCount++;
             }
             // else: local changed or both equal → keep local
@@ -261,309 +589,487 @@ export class SQLiteMergeEngine {
         return { mergedCount, conflicts };
     }
 
-    // ── Recurring schedule merger ─────────────────────────────────────────────
+    // ── Recurring schedule merger (true LWW) ──────────────────────────────────
 
     private static mergeRecurringSchedules(
         remoteDb: Database,
         localDb: Database,
         lastSyncTime: number
     ): number {
+        if (
+            !this.tableExists(remoteDb, 'recurring_schedules') ||
+            !this.tableExists(localDb, 'recurring_schedules')
+        ) {
+            return 0;
+        }
+
         let mergedCount = 0;
+        const schedColList = RECURRING_SCHEDULE_COLUMNS.join(', ');
+        const remoteRows = this.queryNamedRows(
+            remoteDb,
+            `SELECT ${schedColList} FROM recurring_schedules`
+        );
 
-        const remoteResult = remoteDb.exec(`SELECT * FROM recurring_schedules`);
-        if (remoteResult.length === 0 || !remoteResult[0]) return 0;
+        for (const remoteRecord of remoteRows) {
+            const remoteSchedule = this.toScheduleRow(remoteRecord);
+            const remoteSplits = this.fetchRecurringSplitsForSchedule(remoteDb, remoteSchedule.id);
 
-        for (const row of remoteResult[0].values) {
-            if (!row) continue;
-            const remoteSchedule = this.mapSchedule(row);
-
-            const localResult = localDb.exec(
-                `SELECT updatedAt, isDeleted FROM recurring_schedules WHERE id = ? `,
+            const localRows = this.queryNamedRows(
+                localDb,
+                `SELECT ${schedColList} FROM recurring_schedules WHERE id = ?`,
                 [remoteSchedule.id]
             );
-            const existsLocally =
-                localResult.length > 0 &&
-                localResult[0] !== undefined &&
-                localResult[0].values.length > 0;
 
-            if (!existsLocally) {
-                this.applySchedule(localDb, remoteSchedule, remoteDb);
+            const localRecord = localRows[0];
+            if (!localRecord) {
+                this.applySchedule(localDb, remoteSchedule, remoteSplits);
                 mergedCount++;
                 continue;
             }
 
-            const results = localResult[0];
-            if (results && results.values.length > 0) {
-                const localRow = results.values[0];
-                if (localRow && localRow[0]) {
-                    const localMs = new Date(localRow[0] as string).getTime();
-                    const remoteMs = new Date(remoteSchedule.updatedAt).getTime();
+            const localSchedule = this.toScheduleRow(localRecord);
+            const localSplits = this.fetchRecurringSplitsForSchedule(localDb, localSchedule.id);
 
-                    if (remoteMs > lastSyncTime && localMs <= lastSyncTime) {
-                        this.applySchedule(localDb, remoteSchedule, remoteDb);
-                        mergedCount++;
-                    }
-                }
+            if (
+                this.areSchedulesEquivalent(
+                    localSchedule,
+                    localSplits,
+                    remoteSchedule,
+                    remoteSplits
+                )
+            ) {
+                continue;
+            }
+
+            const localMs = this.toTimestampMs(localSchedule.updatedAt);
+            const remoteMs = this.toTimestampMs(remoteSchedule.updatedAt);
+
+            const remoteChanged = remoteMs > lastSyncTime;
+            const localChanged = localMs > lastSyncTime;
+
+            if (
+                (remoteChanged && !localChanged) ||
+                (remoteChanged && localChanged && remoteMs >= localMs)
+            ) {
+                this.applySchedule(localDb, remoteSchedule, remoteSplits);
+                mergedCount++;
             }
         }
 
         return mergedCount;
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static toConflictSide(tx: IMergeable): IConflictSide {
-        return {
-            date: tx.date ?? '',
-            payee: tx.payee ?? '',
-            totalAmount: tx.totalAmount ?? 0,
-            memo: tx.memo ?? null,
-            status: tx.status ?? '',
-            checkNumber: tx.checkNumber ?? null,
-            accountId: tx.accountId ?? '',
-            payeeId: tx.payeeId ?? '',
-            importHash: tx.importHash ?? null,
-            updatedAt: tx.updatedAt
-        };
-    }
+    // ── Apply helpers ─────────────────────────────────────────────────────────
 
     private static applyTransaction(
         localDb: Database,
-        remoteTx: IMergeable,
-        remoteDb: Database
+        remoteTx: ITransactionRow,
+        remoteSplits: Array<ISplitRow>
     ): void {
-        const remoteSplitsResult = remoteDb.exec(`SELECT * FROM splits WHERE transaction_id = ? `, [
-            remoteTx.id
-        ]);
-        const remoteSplits = (remoteSplitsResult[0]?.values || [])
-            .filter((r): r is Array<SqlValue> => r !== null)
-            .map(r => this.mapSplit(r));
-
         localDb.run(
             SQL_QUERIES.INSERT_TRANSACTION.replace('INSERT INTO', 'INSERT OR REPLACE INTO'),
             [
                 remoteTx.id,
-                remoteTx.accountId as SqlValue,
-                remoteTx.payeeId as SqlValue,
-                remoteTx.date as SqlValue,
-                remoteTx.payee as SqlValue,
-                remoteTx.memo as SqlValue,
-                remoteTx.totalAmount as SqlValue,
-                remoteTx.status as SqlValue,
-                remoteTx.checkNumber as SqlValue,
-                remoteTx.importHash as SqlValue,
+                remoteTx.accountId,
+                remoteTx.payeeId,
+                remoteTx.date,
+                remoteTx.payee,
+                remoteTx.memo,
+                remoteTx.totalAmount,
+                remoteTx.status,
+                remoteTx.checkNumber,
+                remoteTx.importHash,
+                remoteTx.linkedTransferId,
                 remoteTx.isDeleted,
                 remoteTx.clientId,
-                remoteTx.createdAt ?? null,
+                remoteTx.createdAt,
                 remoteTx.updatedAt
             ]
         );
 
-        localDb.run('DELETE FROM splits WHERE transaction_id = ?', [remoteTx.id]);
+        if (remoteTx.deletedAt !== null) {
+            localDb.run('UPDATE transactions SET deletedAt = ? WHERE id = ?', [
+                remoteTx.deletedAt,
+                remoteTx.id
+            ]);
+        }
+
+        localDb.run('DELETE FROM splits WHERE transactionId = ?', [remoteTx.id]);
         for (const split of remoteSplits) {
             localDb.run(SQL_QUERIES.INSERT_SPLIT, [
                 split.id,
                 remoteTx.id,
-                split.categoryId as SqlValue,
-                split.memo as SqlValue,
-                split.amount as SqlValue,
+                split.categoryId,
+                split.memo,
+                split.amount,
                 split.isDeleted,
                 split.clientId,
                 split.updatedAt
             ]);
+            if (split.isDeleted !== 0 || split.deletedAt !== null) {
+                localDb.run('UPDATE splits SET isDeleted = ?, deletedAt = ? WHERE id = ?', [
+                    split.isDeleted,
+                    split.deletedAt,
+                    split.id
+                ]);
+            }
         }
     }
 
     private static applySchedule(
         localDb: Database,
-        remoteSchedule: IMergeable,
-        remoteDb: Database
+        remoteSchedule: IScheduleRow,
+        remoteSplits: Array<IRecurringSplitRow>
     ): void {
-        const remoteSplitsResult = remoteDb.exec(
-            `SELECT * FROM recurring_splits WHERE schedule_id = ? `,
-            [remoteSchedule.id]
-        );
-        const remoteSplits = (remoteSplitsResult[0]?.values || [])
-            .filter((r): r is Array<SqlValue> => r !== null)
-            .map(r => this.mapRecurringSplit(r));
-
         localDb.run(
             SQL_QUERIES.INSERT_RECURRING_SCHEDULE.replace('INSERT INTO', 'INSERT OR REPLACE INTO'),
             [
                 remoteSchedule.id,
-                remoteSchedule.accountId as SqlValue,
-                remoteSchedule.payee as SqlValue,
-                remoteSchedule.totalAmount as SqlValue,
-                remoteSchedule.type as SqlValue,
-                remoteSchedule.frequency as SqlValue,
-                remoteSchedule.paymentMethod as SqlValue,
-                remoteSchedule.startDate as SqlValue,
-                remoteSchedule.endDate as SqlValue,
-                remoteSchedule.nextDueDate as SqlValue,
-                remoteSchedule.lastOccurredDate as SqlValue,
-                remoteSchedule.memo as SqlValue,
-                remoteSchedule.autoPost as SqlValue,
-                remoteSchedule.isActive as SqlValue,
+                remoteSchedule.accountId,
+                remoteSchedule.payee,
+                remoteSchedule.amount,
+                remoteSchedule.type,
+                remoteSchedule.frequency,
+                remoteSchedule.paymentMethod,
+                remoteSchedule.startDate,
+                remoteSchedule.endDate,
+                remoteSchedule.nextDueDate,
+                remoteSchedule.lastOccurredDate,
+                remoteSchedule.memo,
+                remoteSchedule.autoPost,
+                remoteSchedule.isActive,
                 remoteSchedule.isDeleted,
                 remoteSchedule.clientId,
-                remoteSchedule.createdAt ?? null,
+                remoteSchedule.createdAt,
                 remoteSchedule.updatedAt
             ]
         );
 
-        localDb.run('DELETE FROM recurring_splits WHERE schedule_id = ?', [remoteSchedule.id]);
+        localDb.run('DELETE FROM recurring_splits WHERE scheduleId = ?', [remoteSchedule.id]);
         for (const split of remoteSplits) {
             localDb.run(SQL_QUERIES.INSERT_RECURRING_SPLIT, [
                 split.id,
                 remoteSchedule.id,
-                split.categoryId as SqlValue,
-                split.memo as SqlValue,
-                split.amount as SqlValue,
+                split.categoryId,
+                split.memo,
+                split.amount,
                 split.isDeleted,
                 split.clientId,
                 split.updatedAt
             ]);
+            if (split.isDeleted !== 0) {
+                localDb.run('UPDATE recurring_splits SET isDeleted = ? WHERE id = ?', [
+                    split.isDeleted,
+                    split.id
+                ]);
+            }
         }
     }
 
-    // ── Mappers ───────────────────────────────────────────────────────────────
+    // ── Conflict & equivalence helpers ────────────────────────────────────────
 
-    private static mapTransaction(row: Array<SqlValue>): IMergeable {
+    private static toConflictSide(tx: ITransactionRow, splits: Array<ISplitRow>): IConflictSide {
+        const activeSplits: Array<ISplit> = splits
+            .filter(s => s.isDeleted === 0)
+            .map(s => ({
+                id: s.id,
+                categoryId: s.categoryId,
+                memo: s.memo ?? '',
+                amount: s.amount
+            }));
+
         return {
-            id: row[0] as string,
-            accountId: row[1] as string,
-            payeeId: row[2] as string,
-            date: row[3] as string,
-            payee: row[4] as string,
-            memo: row[5] as string,
-            totalAmount: row[6] as number,
-            status: row[7] as string,
-            checkNumber: row[8] as string,
-            importHash: row[9] as string,
-            isDeleted: row[10] as number,
-            clientId: row[11] as string,
-            createdAt: row[12] as string,
-            updatedAt: row[13] as string
+            date: tx.date,
+            payee: tx.payee,
+            totalAmount: tx.totalAmount,
+            memo: tx.memo,
+            status: tx.status,
+            checkNumber: tx.checkNumber,
+            accountId: tx.accountId,
+            payeeId: tx.payeeId,
+            importHash: tx.importHash,
+            linkedTransferId: tx.linkedTransferId,
+            splits: activeSplits,
+            updatedAt: tx.updatedAt
         };
     }
 
-    private static mapSplit(row: Array<SqlValue>): IMergeable {
+    private static areFlatRowsEquivalent(
+        localRow: SqlRowRecord,
+        remoteRow: SqlRowRecord,
+        columns: ReadonlyArray<string>,
+        updatedAtColumn: string
+    ): boolean {
+        for (const col of columns) {
+            // Ignore sync-bookkeeping metadata when checking whether domain content actually differs
+            if (
+                col === 'clientId' ||
+                col === updatedAtColumn ||
+                col === 'createdAt' ||
+                col === 'created_at'
+            ) {
+                continue;
+            }
+            if ((localRow[col] ?? null) !== (remoteRow[col] ?? null)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static areTransactionsEquivalent(
+        localTx: ITransactionRow,
+        localSplits: Array<ISplitRow>,
+        remoteTx: ITransactionRow,
+        remoteSplits: Array<ISplitRow>
+    ): boolean {
+        if (
+            localTx.accountId !== remoteTx.accountId ||
+            localTx.payeeId !== remoteTx.payeeId ||
+            localTx.date !== remoteTx.date ||
+            localTx.payee !== remoteTx.payee ||
+            (localTx.memo ?? '') !== (remoteTx.memo ?? '') ||
+            localTx.totalAmount !== remoteTx.totalAmount ||
+            localTx.status !== remoteTx.status ||
+            (localTx.checkNumber ?? null) !== (remoteTx.checkNumber ?? null) ||
+            (localTx.importHash ?? '') !== (remoteTx.importHash ?? '') ||
+            (localTx.linkedTransferId ?? null) !== (remoteTx.linkedTransferId ?? null) ||
+            localTx.isDeleted !== remoteTx.isDeleted
+        ) {
+            return false;
+        }
+
+        const normLocal = localSplits
+            .filter(s => s.isDeleted === 0)
+            .sort((a, b) => a.id.localeCompare(b.id));
+        const normRemote = remoteSplits
+            .filter(s => s.isDeleted === 0)
+            .sort((a, b) => a.id.localeCompare(b.id));
+
+        if (normLocal.length !== normRemote.length) return false;
+        for (let i = 0; i < normLocal.length; i++) {
+            const ls = normLocal[i];
+            const rs = normRemote[i];
+            if (!ls || !rs) return false;
+            if (
+                ls.id !== rs.id ||
+                (ls.categoryId ?? null) !== (rs.categoryId ?? null) ||
+                (ls.memo ?? '') !== (rs.memo ?? '') ||
+                ls.amount !== rs.amount
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static areSchedulesEquivalent(
+        localSchedule: IScheduleRow,
+        localSplits: Array<IRecurringSplitRow>,
+        remoteSchedule: IScheduleRow,
+        remoteSplits: Array<IRecurringSplitRow>
+    ): boolean {
+        if (
+            localSchedule.accountId !== remoteSchedule.accountId ||
+            localSchedule.payee !== remoteSchedule.payee ||
+            localSchedule.amount !== remoteSchedule.amount ||
+            localSchedule.type !== remoteSchedule.type ||
+            localSchedule.frequency !== remoteSchedule.frequency ||
+            localSchedule.paymentMethod !== remoteSchedule.paymentMethod ||
+            localSchedule.startDate !== remoteSchedule.startDate ||
+            (localSchedule.endDate ?? null) !== (remoteSchedule.endDate ?? null) ||
+            localSchedule.nextDueDate !== remoteSchedule.nextDueDate ||
+            (localSchedule.lastOccurredDate ?? null) !==
+                (remoteSchedule.lastOccurredDate ?? null) ||
+            (localSchedule.memo ?? '') !== (remoteSchedule.memo ?? '') ||
+            localSchedule.autoPost !== remoteSchedule.autoPost ||
+            localSchedule.isActive !== remoteSchedule.isActive ||
+            localSchedule.isDeleted !== remoteSchedule.isDeleted
+        ) {
+            return false;
+        }
+
+        const normLocal = localSplits
+            .filter(s => s.isDeleted === 0)
+            .sort((a, b) => a.id.localeCompare(b.id));
+        const normRemote = remoteSplits
+            .filter(s => s.isDeleted === 0)
+            .sort((a, b) => a.id.localeCompare(b.id));
+
+        if (normLocal.length !== normRemote.length) return false;
+        for (let i = 0; i < normLocal.length; i++) {
+            const ls = normLocal[i];
+            const rs = normRemote[i];
+            if (!ls || !rs) return false;
+            if (
+                ls.id !== rs.id ||
+                (ls.categoryId ?? null) !== (rs.categoryId ?? null) ||
+                (ls.memo ?? '') !== (rs.memo ?? '') ||
+                ls.amount !== rs.amount
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // ── Named-column query & mapping helpers ──────────────────────────────────
+
+    private static tableExists(db: Database, tableName: string): boolean {
+        const res = db.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name = ?`, [
+            tableName
+        ]);
+        return res.length > 0 && (res[0]?.values.length ?? 0) > 0;
+    }
+
+    private static queryNamedRows(
+        db: Database,
+        sql: string,
+        params?: Array<SqlValue>
+    ): Array<SqlRowRecord> {
+        const result = params ? db.exec(sql, params) : db.exec(sql);
+        const first = result[0];
+        if (!first || first.values.length === 0) return [];
+
+        const cols = first.columns;
+        const records: Array<SqlRowRecord> = [];
+        for (const row of first.values) {
+            if (!row) continue;
+            const record: SqlRowRecord = {};
+            for (let i = 0; i < cols.length; i++) {
+                const colName = cols[i];
+                if (colName !== undefined) {
+                    record[colName] = row[i] ?? null;
+                }
+            }
+            records.push(record);
+        }
+        return records;
+    }
+
+    private static fetchSplitsForTransaction(
+        db: Database,
+        transactionId: string
+    ): Array<ISplitRow> {
+        if (!this.tableExists(db, 'splits')) return [];
+        const rows = this.queryNamedRows(
+            db,
+            `SELECT ${SPLIT_COLUMNS.join(', ')} FROM splits WHERE transactionId = ? ORDER BY id ASC`,
+            [transactionId]
+        );
+        return rows.map(r => ({
+            id: String(r['id'] ?? ''),
+            transactionId: String(r['transactionId'] ?? transactionId),
+            categoryId: r['categoryId'] !== null ? String(r['categoryId']) : null,
+            memo: r['memo'] !== null ? String(r['memo']) : null,
+            amount: Number(r['amount'] ?? 0),
+            isDeleted: Number(r['isDeleted'] ?? 0),
+            deletedAt: r['deletedAt'] !== null ? String(r['deletedAt']) : null,
+            clientId: r['clientId'] !== null ? String(r['clientId']) : null,
+            updatedAt: String(r['updatedAt'] ?? '')
+        }));
+    }
+
+    private static fetchRecurringSplitsForSchedule(
+        db: Database,
+        scheduleId: string
+    ): Array<IRecurringSplitRow> {
+        if (!this.tableExists(db, 'recurring_splits')) return [];
+        const rows = this.queryNamedRows(
+            db,
+            `SELECT ${RECURRING_SPLIT_COLUMNS.join(', ')} FROM recurring_splits WHERE scheduleId = ? ORDER BY id ASC`,
+            [scheduleId]
+        );
+        return rows.map(r => ({
+            id: String(r['id'] ?? ''),
+            scheduleId: String(r['scheduleId'] ?? scheduleId),
+            categoryId: r['categoryId'] !== null ? String(r['categoryId']) : null,
+            memo: r['memo'] !== null ? String(r['memo']) : null,
+            amount: Number(r['amount'] ?? 0),
+            isDeleted: Number(r['isDeleted'] ?? 0),
+            clientId: r['clientId'] !== null ? String(r['clientId']) : null,
+            updatedAt: String(r['updatedAt'] ?? '')
+        }));
+    }
+
+    private static toTransactionRow(record: SqlRowRecord): ITransactionRow {
         return {
-            id: row[0] as string,
-            transactionId: row[1] as string,
-            categoryId: row[2] as string,
-            memo: row[3] as string,
-            amount: row[4] as number,
-            isDeleted: row[5] as number,
-            clientId: row[6] as string,
-            updatedAt: row[7] as string
+            id: String(record['id'] ?? ''),
+            accountId: String(record['accountId'] ?? ''),
+            payeeId: String(record['payeeId'] ?? ''),
+            date: String(record['date'] ?? ''),
+            payee: String(record['payee'] ?? ''),
+            memo: String(record['memo'] ?? ''),
+            totalAmount: Number(record['totalAmount'] ?? 0),
+            status: String(record['status'] ?? ''),
+            checkNumber: record['checkNumber'] !== null ? String(record['checkNumber']) : null,
+            importHash: String(record['importHash'] ?? ''),
+            linkedTransferId:
+                record['linkedTransferId'] !== null ? String(record['linkedTransferId']) : null,
+            isDeleted: Number(record['isDeleted'] ?? 0),
+            deletedAt: record['deletedAt'] !== null ? String(record['deletedAt']) : null,
+            clientId: record['clientId'] !== null ? String(record['clientId']) : null,
+            createdAt: record['createdAt'] !== null ? String(record['createdAt']) : null,
+            updatedAt: String(record['updatedAt'] ?? '')
         };
     }
 
-    private static mapAccount(row: Array<SqlValue>): IMergeable {
+    private static toScheduleRow(record: SqlRowRecord): IScheduleRow {
         return {
-            id: row[0] as string,
-            name: row[1] as string,
-            type: row[2] as string,
-            institutionName: row[3] as string,
-            isActive: row[4] as number,
-            deletedAt: row[5] as string,
-            isDeleted: row[6] as number,
-            clientId: row[7] as string,
-            createdAt: row[8] as string,
-            updatedAt: row[9] as string
+            id: String(record['id'] ?? ''),
+            accountId: String(record['accountId'] ?? ''),
+            payee: String(record['payee'] ?? ''),
+            amount: Number(record['amount'] ?? 0),
+            type: String(record['type'] ?? ''),
+            frequency: String(record['frequency'] ?? ''),
+            paymentMethod: String(record['paymentMethod'] ?? ''),
+            startDate: String(record['startDate'] ?? ''),
+            endDate: record['endDate'] !== null ? String(record['endDate']) : null,
+            nextDueDate: String(record['nextDueDate'] ?? ''),
+            lastOccurredDate:
+                record['lastOccurredDate'] !== null ? String(record['lastOccurredDate']) : null,
+            memo: String(record['memo'] ?? ''),
+            autoPost: Number(record['autoPost'] ?? 0),
+            isActive: Number(record['isActive'] ?? 1),
+            isDeleted: Number(record['isDeleted'] ?? 0),
+            clientId: record['clientId'] !== null ? String(record['clientId']) : null,
+            createdAt: record['createdAt'] !== null ? String(record['createdAt']) : null,
+            updatedAt: String(record['updatedAt'] ?? '')
         };
     }
 
-    private static mapPayee(row: Array<SqlValue>): IMergeable {
-        return {
-            id: row[0] as string,
-            name: row[1] as string,
-            address: row[2] as string,
-            city: row[3] as string,
-            state: row[4] as string,
-            zipCode: row[5] as string,
-            latitude: row[6] as number,
-            longitude: row[7] as number,
-            website: row[8] as string,
-            phone: row[9] as string,
-            notes: row[10] as string,
-            defaultCategoryId: row[11] as string,
-            isDeleted: row[12] as number,
-            clientId: row[13] as string,
-            createdAt: row[14] as string,
-            updatedAt: row[15] as string
-        };
-    }
-
-    private static mapCategory(row: Array<SqlValue>): IMergeable {
-        return {
-            id: row[0] as string,
-            parentId: row[1] as string,
-            name: row[2] as string,
-            description: row[3] as string,
-            isActive: row[4] as number,
-            isDeleted: row[5] as number,
-            clientId: row[6] as string,
-            createdAt: row[7] as string,
-            updatedAt: row[8] as string
-        };
-    }
-
-    private static mapSchedule(row: Array<SqlValue>): IMergeable {
-        return {
-            id: row[0] as string,
-            accountId: row[1] as string,
-            payee: row[2] as string,
-            totalAmount: row[3] as number,
-            type: row[4] as string,
-            frequency: row[5] as string,
-            paymentMethod: row[6] as string,
-            startDate: row[7] as string,
-            endDate: row[8] as string,
-            nextDueDate: row[9] as string,
-            lastOccurredDate: row[10] as string,
-            memo: row[11] as string,
-            autoPost: row[12] as number,
-            isActive: row[13] as number,
-            isDeleted: row[14] as number,
-            clientId: row[15] as string,
-            createdAt: row[16] as string,
-            updatedAt: row[17] as string
-        };
-    }
-
-    private static mapRecurringSplit(row: Array<SqlValue>): IMergeable {
-        return {
-            id: row[0] as string,
-            scheduleId: row[1] as string,
-            categoryId: row[2] as string,
-            memo: row[3] as string,
-            amount: row[4] as number,
-            isDeleted: row[5] as number,
-            clientId: row[6] as string,
-            updatedAt: row[7] as string
-        };
+    private static toTimestampMs(value: SqlValue | undefined): number {
+        if (typeof value !== 'string' || value.length === 0) return 0;
+        const ms = new Date(value).getTime();
+        return Number.isFinite(ms) ? ms : 0;
     }
 
     // ── DB write helpers ──────────────────────────────────────────────────────
 
-    private static insertItem(db: Database, table: string, item: IMergeable): void {
-        const itemObj = item as unknown as Record<string, unknown>;
-        const columns = Object.keys(itemObj).filter(k => typeof itemObj[k] !== 'undefined');
+    private static insertNamedRow(
+        db: Database,
+        table: string,
+        columns: ReadonlyArray<string>,
+        row: SqlRowRecord
+    ): void {
         const placeholders = columns.map(() => '?').join(', ');
-        const values = columns.map(c => itemObj[c]) as Array<SqlValue>;
-        db.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES(${placeholders})`, values);
+        const values = columns.map(c => row[c] ?? null);
+        db.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`, values);
     }
 
-    private static updateItem(db: Database, table: string, item: IMergeable): void {
-        const itemObj = item as unknown as Record<string, unknown>;
-        const columns = Object.keys(itemObj).filter(
-            k => k !== 'id' && typeof itemObj[k] !== 'undefined'
-        );
-        const setClause = columns.map(c => `${c} = ?`).join(', ');
-        const values = columns.map(c => itemObj[c]) as Array<SqlValue>;
-        values.push(item['id'] as SqlValue);
-        db.run(`UPDATE ${table} SET ${setClause} WHERE id = ? `, values);
+    private static updateNamedRow(
+        db: Database,
+        table: string,
+        columns: ReadonlyArray<string>,
+        pkColumn: string,
+        row: SqlRowRecord
+    ): void {
+        const updateCols = columns.filter(c => c !== pkColumn);
+        const setClause = updateCols.map(c => `${c} = ?`).join(', ');
+        const values = updateCols.map(c => row[c] ?? null);
+        values.push(row[pkColumn] ?? null);
+        db.run(`UPDATE ${table} SET ${setClause} WHERE ${pkColumn} = ?`, values);
     }
 }

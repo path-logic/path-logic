@@ -13,7 +13,7 @@ import type {
 } from '../../../core/export-import';
 import { ImportExportService } from '../../../services/import-export/import-export.service';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
-import { ImportDialogComponent } from './import-dialog.component';
+import { ImportDialogComponent, ImportDialogStep } from './import-dialog.component';
 
 describe('ImportDialogComponent', () => {
     let component: ImportDialogComponent;
@@ -50,7 +50,7 @@ describe('ImportDialogComponent', () => {
                     id: 'acc-1',
                     name: 'Checking Account',
                     type: AccountType.Checking,
-                    snakeCaseFilename: 'checking_account.qif.enc',
+                    snakeCaseFilename: 'checking_account_acc_1.qif.enc',
                     transactionCount: 42,
                     balanceCents: 154000,
                     sha256: 'abc'
@@ -59,7 +59,7 @@ describe('ImportDialogComponent', () => {
                     id: 'acc-2',
                     name: 'Savings Account',
                     type: AccountType.Savings,
-                    snakeCaseFilename: 'savings_account.qif.enc',
+                    snakeCaseFilename: 'savings_account_acc_2.qif.enc',
                     transactionCount: 10,
                     balanceCents: 500000,
                     sha256: 'def'
@@ -117,7 +117,7 @@ describe('ImportDialogComponent', () => {
 
     it('should create the component', () => {
         expect(component).toBeTruthy();
-        expect(component.step()).toBe('scan');
+        expect(component.step()).toBe(ImportDialogStep.Scan);
     });
 
     describe('openAndScan', () => {
@@ -139,29 +139,61 @@ describe('ImportDialogComponent', () => {
         });
     });
 
-    describe('selectFolder and parsing', () => {
-        it('should verify folder and advance to inspect step with accounts preselected', async () => {
-            await component.selectFolder(mockFolder);
+    describe('selectFolder and deferred Step 2 verification', () => {
+        it('should advance to inspect step WITHOUT calling verifyExportFolder with an empty passphrase', () => {
+            component.selectFolder(mockFolder);
 
             expect(component.selectedFolder()).toEqual(mockFolder);
-            expect(mockImportExportService.verifyExportFolder).toHaveBeenCalledWith(
-                mockFolder.folderId,
-                ''
-            );
+            expect(mockImportExportService.verifyExportFolder).not.toHaveBeenCalled();
             expect(component.selectedMetadata()).toEqual(mockFolder.metadata);
             expect(component.options.selectedAccountIdsToImport).toEqual(['acc-1', 'acc-2']);
-            expect(component.step()).toBe('inspect');
+            expect(component.step()).toBe(ImportDialogStep.Inspect);
+            expect(component.isVerified()).toBe(false);
         });
 
-        it('should transition to recovery step when corruption is detected', async () => {
+        it('should show error toast if selected folder has no metadata', () => {
+            const folderWithoutMetadata: IExportFolderSummary = {
+                folderId: 'folder-no-meta',
+                folderName: '20260808_corrupt',
+                createdAt: '2026-08-08T09:00:00.000Z'
+            };
+
+            component.selectFolder(folderWithoutMetadata);
+
+            expect(mockImportExportService.verifyExportFolder).not.toHaveBeenCalled();
+            expect(component.step()).toBe(ImportDialogStep.Scan);
+            expect(messageService.add).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    severity: 'error',
+                    summary: 'Folder Inspection Failed'
+                })
+            );
+        });
+
+        it('should call verifyExportFolder with user passphrase in Step 2 and mark verified on clean report', async () => {
+            component.selectFolder(mockFolder);
+            component.onPassphraseChange('my-real-passphrase');
+
+            const ok = await component.verifySelectedFolder();
+
+            expect(ok).toBe(true);
+            expect(mockImportExportService.verifyExportFolder).toHaveBeenCalledWith(
+                mockFolder.folderId,
+                'my-real-passphrase'
+            );
+            expect(component.isVerified()).toBe(true);
+            expect(component.step()).toBe(ImportDialogStep.Inspect);
+        });
+
+        it('should transition to recovery step when Step 2 verification detects corruption', async () => {
             const corruptionReport: ICorruptionReport = {
                 hasCorruption: true,
-                invalidChecksumFiles: ['checking_account.qif.enc'],
+                invalidChecksumFiles: ['checking_account_acc_1.qif.enc'],
                 corruptedAccounts: [
                     {
                         accountId: 'acc-1',
                         accountName: 'Checking Account',
-                        filename: 'checking_account.qif.enc',
+                        filename: 'checking_account_acc_1.qif.enc',
                         expectedBalanceCents: 154000,
                         validTransactionsSumCents: 150000,
                         discrepancyCents: 4000,
@@ -181,40 +213,32 @@ describe('ImportDialogComponent', () => {
                 report: corruptionReport
             });
 
-            await component.selectFolder(mockFolder);
+            component.selectFolder(mockFolder);
+            component.onPassphraseChange('my-real-passphrase');
 
+            const ok = await component.verifySelectedFolder();
+
+            expect(ok).toBe(false);
             expect(component.corruptionReport()).toEqual(corruptionReport);
-            expect(component.step()).toBe('recovery');
+            expect(component.step()).toBe(ImportDialogStep.Recovery);
         });
 
-        it('should fallback to folder.metadata when verifyExportFolder throws but metadata exists', async () => {
-            mockImportExportService.verifyExportFolder.mockRejectedValueOnce(
-                new Error('Checksum verification failed')
-            );
-
-            await component.selectFolder(mockFolder);
-
-            expect(component.selectedMetadata()).toEqual(mockFolder.metadata);
-            expect(component.options.selectedAccountIdsToImport).toEqual(['acc-1', 'acc-2']);
-            expect(component.step()).toBe('inspect');
-        });
-
-        it('should add error toast when verification fails and folder has no metadata', async () => {
+        it('should show error toast and stay on inspect step when verification fails', async () => {
             mockImportExportService.verifyExportFolder.mockRejectedValueOnce(
                 new Error('Network error connecting to drive')
             );
-            const folderWithoutMetadata: IExportFolderSummary = {
-                folderId: 'folder-no-meta',
-                folderName: '20260808_corrupt',
-                createdAt: '2026-08-08T09:00:00.000Z'
-            };
 
-            await component.selectFolder(folderWithoutMetadata);
+            component.selectFolder(mockFolder);
+            component.onPassphraseChange('my-real-passphrase');
 
+            const ok = await component.verifySelectedFolder();
+
+            expect(ok).toBe(false);
+            expect(component.step()).toBe(ImportDialogStep.Inspect);
             expect(messageService.add).toHaveBeenCalledWith(
                 expect.objectContaining({
                     severity: 'error',
-                    summary: 'Folder Inspection Failed',
+                    summary: 'Package Verification Failed',
                     detail: expect.stringContaining('Storage Provider Error')
                 })
             );
@@ -246,7 +270,6 @@ describe('ImportDialogComponent', () => {
             component.toggleAccountSelection('acc-2', true);
             expect(component.options.selectedAccountIdsToImport).toContain('acc-2');
 
-            // Re-adding same should not duplicate
             component.toggleAccountSelection('acc-2', true);
             expect(
                 component.options.selectedAccountIdsToImport.filter(id => id === 'acc-2').length
@@ -256,7 +279,7 @@ describe('ImportDialogComponent', () => {
             expect(component.options.selectedAccountIdsToImport).not.toContain('acc-1');
         });
 
-        it('should update recoveryActions and transition to inspect on onRecoveryResolved', () => {
+        it('should update recoveryActions, mark verified, and transition to inspect on onRecoveryResolved', () => {
             const actions: Array<IRecoveryAction> = [
                 {
                     accountId: 'acc-1',
@@ -269,7 +292,8 @@ describe('ImportDialogComponent', () => {
             component.onRecoveryResolved(actions);
 
             expect(component.recoveryActions()).toEqual(actions);
-            expect(component.step()).toBe('inspect');
+            expect(component.isVerified()).toBe(true);
+            expect(component.step()).toBe(ImportDialogStep.Inspect);
         });
     });
 
@@ -277,17 +301,21 @@ describe('ImportDialogComponent', () => {
         beforeEach(() => {
             component.selectedFolder.set(mockFolder);
             component.selectedMetadata.set(mockFolder.metadata as IExportMetadata);
-            component.passphrase.set('secret-passphrase');
+            component.onPassphraseChange('secret-passphrase');
             component.options.selectedAccountIdsToImport = ['acc-1'];
         });
 
-        it('should successfully execute import, emit importCompleted, and close', async () => {
+        it('should verify with entered passphrase before executing import, emit importCompleted, and close', async () => {
             const emitSpy = vi.spyOn(component.importCompleted, 'emit');
             const closeSpy = vi.spyOn(component, 'close');
 
             await component.executeImport();
 
-            expect(component.step()).toBe('importing');
+            expect(mockImportExportService.verifyExportFolder).toHaveBeenCalledWith(
+                mockFolder.folderId,
+                'secret-passphrase'
+            );
+            expect(component.step()).toBe(ImportDialogStep.Importing);
             expect(mockImportExportService.importGDriveExportPackage).toHaveBeenCalledWith(
                 mockFolder.folderId,
                 component.options,
@@ -304,11 +332,28 @@ describe('ImportDialogComponent', () => {
             expect(closeSpy).toHaveBeenCalled();
         });
 
+        it('should halt import and transition to recovery when verification finds corruption during executeImport', async () => {
+            mockImportExportService.verifyExportFolder.mockResolvedValueOnce({
+                metadata: mockFolder.metadata,
+                report: {
+                    hasCorruption: true,
+                    invalidChecksumFiles: ['checking_account_acc_1.qif.enc'],
+                    corruptedAccounts: []
+                }
+            });
+
+            await component.executeImport();
+
+            expect(component.step()).toBe(ImportDialogStep.Recovery);
+            expect(mockImportExportService.importGDriveExportPackage).not.toHaveBeenCalled();
+        });
+
         it('should do nothing if selectedFolder is null', async () => {
             component.selectedFolder.set(null);
 
             await component.executeImport();
 
+            expect(mockImportExportService.verifyExportFolder).not.toHaveBeenCalled();
             expect(mockImportExportService.importGDriveExportPackage).not.toHaveBeenCalled();
         });
 
@@ -346,7 +391,7 @@ describe('ImportDialogComponent', () => {
 
         it('should invoke close() when Cancel button is clicked in the footer', () => {
             const closeSpy = vi.spyOn(component, 'close');
-            component.step.set('scan');
+            component.step.set(ImportDialogStep.Scan);
             fixture.detectChanges();
 
             const cancelBtn = document.body.querySelector(

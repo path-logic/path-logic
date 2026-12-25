@@ -75,7 +75,8 @@ export const CorruptionDetector = {
 
             // Verify Decrypted QIF Parse & Split Math
             if (qifFile.decryptedContent) {
-                const parseResult = parser.parse(qifFile.decryptedContent);
+                const normalizedQif = stripLeadingQifAccountBlock(qifFile.decryptedContent);
+                const parseResult = parser.parse(normalizedQif);
                 let validSumCents = 0;
                 const corruptedTxs: Array<{ reason: string; lineNumber?: number }> = [];
 
@@ -95,7 +96,9 @@ export const CorruptionDetector = {
                     validSumCents += tx.amount;
                 }
 
-                const discrepancyCents = accMeta.balanceCents - validSumCents;
+                const openingBalanceCents = accMeta.openingBalance ?? 0;
+                const discrepancyCents =
+                    accMeta.balanceCents - (openingBalanceCents + validSumCents);
 
                 if (!checksumMatches || parseResult.errors.length > 0 || discrepancyCents !== 0) {
                     corruptedAccounts.push({
@@ -120,3 +123,20 @@ export const CorruptionDetector = {
         };
     }
 };
+
+function stripLeadingQifAccountBlock(qif: string): string {
+    const trimmed = qif.trimStart();
+    if (!trimmed.startsWith('!Account')) return qif;
+    const lines = trimmed.split(/\r?\n/);
+    let idx = 1;
+    while (idx < lines.length && lines[idx]?.trim() !== '^') {
+        idx++;
+    }
+    if (idx < lines.length && lines[idx]?.trim() === '^') {
+        return lines
+            .slice(idx + 1)
+            .join('\n')
+            .trimStart();
+    }
+    return qif;
+}

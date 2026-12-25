@@ -29,7 +29,7 @@ const LOCK_FILENAME: string = `sync-lock${getEnvSuffix()}.json`;
 async function handleResponseError(response: Response, defaultMessage: string): Promise<never> {
     let errorMessage = `${defaultMessage}: ${response.status} ${response.statusText}`;
     try {
-        const errorData = await response.json();
+        const errorData: unknown = await response.json();
         errorMessage += ` - ${JSON.stringify(errorData)}`;
     } catch {
         // Ignore parse error
@@ -54,6 +54,11 @@ export interface IDriveFile {
     id: string;
     name: string;
     modifiedTime: string;
+}
+
+interface ILockEntry {
+    fileId: string;
+    lock: ILockStatus | null;
 }
 
 /** Timeout for all Drive API requests. Prevents indefinite hangs on stale tokens. */
@@ -82,11 +87,121 @@ async function driveApiFetch(url: string, init: RequestInit = {}): Promise<Respo
 }
 
 /**
+ * Paginated file listing helper for Drive v3 appDataFolder queries.
+ * Iterates through all pages via `nextPageToken`.
+ */
+async function listAllDriveFiles(
+    accessToken: string,
+    query: string,
+    errorMessage: string,
+    fields: string = 'files(id,name,modifiedTime)'
+): Promise<Array<IDriveFile>> {
+    const allFiles: Array<IDriveFile> = [];
+    let pageToken: string | undefined;
+
+    do {
+        const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+        const url = `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${encodeURIComponent(query)}&fields=nextPageToken,${fields}${pageParam}`;
+        const response: Response = await driveApiFetch(url, {
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        });
+
+        if (!response.ok) {
+            await handleResponseError(response, errorMessage);
+        }
+
+        const data = (await response.json()) as {
+            files?: Array<IDriveFile>;
+            nextPageToken?: string;
+        };
+        if (data.files && Array.isArray(data.files)) {
+            allFiles.push(...data.files);
+        }
+        pageToken = data.nextPageToken;
+    } while (pageToken);
+
+    return allFiles;
+}
+
+/**
+ * Deletes a Drive file and verifies HTTP status (ignoring 404 for idempotency).
+ */
+async function deleteDriveFileChecked(
+    accessToken: string,
+    fileId: string,
+    errorMessage: string
+): Promise<void> {
+    const deleteResponse: Response = await driveApiFetch(`${DRIVE_API_BASE}/files/${fileId}`, {
+        method: 'DELETE',
+        headers: {
+            Authorization: `Bearer ${accessToken}`
+        }
+    });
+
+    if (!deleteResponse.ok && deleteResponse.status !== 404) {
+        await handleResponseError(deleteResponse, errorMessage);
+    }
+}
+
+/**
+ * Fetches and parses ALL lock files currently present in appDataFolder.
+ */
+async function fetchAllLockEntries(accessToken: string): Promise<Array<ILockEntry>> {
+    const files = await listAllDriveFiles(
+        accessToken,
+        `name='${LOCK_FILENAME}'`,
+        'Failed to list lock files'
+    );
+
+    const entries: Array<ILockEntry> = [];
+
+    for (const file of files) {
+        const fileResponse: Response = await driveApiFetch(
+            `${DRIVE_API_BASE}/files/${file.id}?alt=media`,
+            {
+                headers: {
+                    Authorization: `Bearer ${accessToken}`
+                }
+            }
+        );
+
+        if (fileResponse.status === 404) {
+            // Concurrently deleted by another device — skip
+            continue;
+        }
+
+        if (!fileResponse.ok) {
+            await handleResponseError(fileResponse, 'Failed to download lock');
+        }
+
+        try {
+            const parsed = (await fileResponse.json()) as ILockStatus;
+            if (parsed && typeof parsed === 'object' && typeof parsed.clientId === 'string') {
+                entries.push({ fileId: file.id, lock: parsed });
+            } else {
+                entries.push({ fileId: file.id, lock: null });
+            }
+        } catch {
+            entries.push({ fileId: file.id, lock: null });
+        }
+    }
+
+    return entries;
+}
+
+function isLockActive(lock: ILockStatus, nowMs: number): boolean {
+    const expiresMs = new Date(lock.expiresAt).getTime();
+    return Number.isFinite(expiresMs) && nowMs < expiresMs;
+}
+
+/**
  * Find the encrypted database file in appDataFolder
  */
 export async function findDatabaseFile(accessToken: string): Promise<IDriveFile | null> {
     const response: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${DB_FILENAME}'`,
+        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${DB_FILENAME}'&fields=files(id,name,modifiedTime)`,
         {
             headers: {
                 Authorization: `Bearer ${accessToken}`
@@ -98,8 +213,8 @@ export async function findDatabaseFile(accessToken: string): Promise<IDriveFile 
         await handleResponseError(response, 'Failed to list files');
     }
 
-    const data: { files: Array<IDriveFile> } = (await response.json()) as {
-        files: Array<IDriveFile>;
+    const data: { files?: Array<IDriveFile> } = (await response.json()) as {
+        files?: Array<IDriveFile>;
     };
     const files = data.files;
     return files && files.length > 0 ? (files[0] ?? null) : null;
@@ -109,32 +224,14 @@ export async function findDatabaseFile(accessToken: string): Promise<IDriveFile 
  * Delete both database and lock files from Drive (Factory Reset)
  */
 export async function factoryResetDrive(accessToken: string): Promise<void> {
-    const filesResponse = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=(name='${DB_FILENAME}' or name='${LOCK_FILENAME}')`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
+    const files = await listAllDriveFiles(
+        accessToken,
+        `(name='${DB_FILENAME}' or name='${LOCK_FILENAME}')`,
+        'Failed to list files for reset'
     );
 
-    if (!filesResponse.ok) {
-        await handleResponseError(filesResponse, 'Failed to list files for reset');
-    }
-
-    const { files } = (await filesResponse.json()) as { files: Array<IDriveFile> };
-
     for (const file of files) {
-        const deleteResponse = await driveApiFetch(`${DRIVE_API_BASE}/files/${file.id}`, {
-            method: 'DELETE',
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        });
-
-        if (!deleteResponse.ok && deleteResponse.status !== 404) {
-            await handleResponseError(deleteResponse, `Failed to delete file: ${file.name}`);
-        }
+        await deleteDriveFileChecked(accessToken, file.id, `Failed to delete file: ${file.name}`);
     }
 }
 
@@ -199,72 +296,55 @@ export async function uploadDatabase(
 }
 
 /**
- * Get current lock status from Drive
+ * Get current lock status from Drive (inspects all lock files, preferring an active lock)
  */
 export async function getLockStatus(accessToken: string): Promise<ILockStatus | null> {
-    const response: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${LOCK_FILENAME}'&fields=files(id,name,modifiedTime)`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
+    const entries = await fetchAllLockEntries(accessToken);
+    if (entries.length === 0) return null;
 
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to list lock files');
-    }
+    const nowMs = Date.now();
+    const validLocks = entries
+        .map(e => e.lock)
+        .filter((lock): lock is ILockStatus => lock !== null);
 
-    const data: { files: Array<{ id: string }> } = (await response.json()) as {
-        files: Array<{ id: string }>;
-    };
-    if (data.files.length === 0) return null;
+    if (validLocks.length === 0) return null;
 
-    const firstFile = data.files[0];
-    if (!firstFile) return null;
-
-    const fileId: string = firstFile.id;
-    const fileResponse: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files/${fileId}?alt=media`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
-
-    if (!fileResponse.ok) {
-        await handleResponseError(fileResponse, 'Failed to download lock');
-    }
-
-    try {
-        return (await fileResponse.json()) as ILockStatus;
-    } catch {
-        return null;
-    }
+    const activeLock = validLocks.find(lock => isLockActive(lock, nowMs));
+    return activeLock ?? validLocks[0] ?? null;
 }
 
 /**
- * Acquire a sync lock on Drive
+ * Acquire a sync lock on Drive.
+ * Checks ALL existing lock files, deletes only expired/self-owned/corrupt locks with status checks,
+ * creates our lock file, and verifies no competing active lock exists after the concurrency window.
  */
 export async function acquireLock(
     accessToken: string,
     clientId: string,
-    deviceName: string
+    deviceName: string,
+    verifyDelayMs: number = 500
 ): Promise<boolean> {
-    // 1. Check for existing lock
-    const existingLock = await getLockStatus(accessToken);
-    if (existingLock) {
-        const now = new Date();
-        const expiresAt = new Date(existingLock.expiresAt);
+    // 1. Inspect ALL existing lock files
+    const existingEntries = await fetchAllLockEntries(accessToken);
+    const nowMs = Date.now();
 
-        // If lock is held by someone else and hasn't expired, we can't acquire it
-        if (existingLock.clientId !== clientId && now < expiresAt) {
+    for (const entry of existingEntries) {
+        if (entry.lock && entry.lock.clientId !== clientId && isLockActive(entry.lock, nowMs)) {
+            // Another client holds an active (unexpired) lock
             return false;
         }
     }
 
-    // 2. Upload new lock
+    // 2. Delete expired, self-owned, or corrupt lock files (checking HTTP status)
+    for (const entry of existingEntries) {
+        const shouldDelete =
+            !entry.lock || entry.lock.clientId === clientId || !isLockActive(entry.lock, nowMs);
+        if (shouldDelete) {
+            await deleteDriveFileChecked(accessToken, entry.fileId, 'Failed to delete stale lock');
+        }
+    }
+
+    // 3. Upload new lock
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000); // 5 minute TTL
 
@@ -280,29 +360,6 @@ export async function acquireLock(
         name: LOCK_FILENAME,
         parents: ['appDataFolder']
     };
-
-    const searchResponse: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${LOCK_FILENAME}'`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
-
-    if (!searchResponse.ok) {
-        await handleResponseError(searchResponse, 'Failed to search for locks');
-    }
-
-    const searchData: { files?: Array<{ id: string }> } = await searchResponse.json();
-    if (searchData.files && Array.isArray(searchData.files)) {
-        for (const file of searchData.files) {
-            await driveApiFetch(`${DRIVE_API_BASE}/files/${file.id}`, {
-                method: 'DELETE',
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
-        }
-    }
 
     const form: FormData = new FormData();
     form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
@@ -323,74 +380,57 @@ export async function acquireLock(
         await handleResponseError(response, 'Failed to create lock');
     }
 
-    // 3. Concurrency Check: Wait 500ms and re-verify we are the holder
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const verifiedLock = await getLockStatus(accessToken);
+    // 4. Concurrency Check: Wait and verify ALL active lock files belong only to us
+    if (verifyDelayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, verifyDelayMs));
+    }
+    const verifiedEntries = await fetchAllLockEntries(accessToken);
+    const verifyNowMs = Date.now();
 
-    return verifiedLock?.clientId === clientId;
+    const activeLocks = verifiedEntries
+        .map(e => e.lock)
+        .filter((lock): lock is ILockStatus => lock !== null && isLockActive(lock, verifyNowMs));
+
+    const hasOwnLock = activeLocks.some(lock => lock.clientId === clientId);
+    const hasCompetingLock = activeLocks.some(lock => lock.clientId !== clientId);
+
+    if (!hasOwnLock || hasCompetingLock) {
+        // Another device raced with us — clean up our own lock and back off
+        if (hasOwnLock) {
+            await releaseLock(accessToken, clientId);
+        }
+        return false;
+    }
+
+    return true;
 }
 
 /**
- * Release a sync lock on Drive
+ * Release a sync lock on Drive.
+ * Inspects ALL lock files and deletes ONLY locks owned by `clientId`.
  */
-export async function releaseLock(accessToken: string): Promise<void> {
-    const response: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${LOCK_FILENAME}'`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
-    );
+export async function releaseLock(accessToken: string, clientId: string): Promise<void> {
+    const entries = await fetchAllLockEntries(accessToken);
 
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to list locks for release');
-    }
-
-    const data: { files?: Array<{ id: string }> } = await response.json();
-
-    if (data.files && Array.isArray(data.files)) {
-        for (const file of data.files) {
-            // We could verify clientId here, but usually, if you're releasing, you know what you're doing.
-            // For safety, let's just delete the file.
-            await driveApiFetch(`${DRIVE_API_BASE}/files/${file.id}`, {
-                method: 'DELETE',
-                headers: {
-                    Authorization: `Bearer ${accessToken}`
-                }
-            });
+    for (const entry of entries) {
+        if (entry.lock?.clientId === clientId) {
+            await deleteDriveFileChecked(accessToken, entry.fileId, 'Failed to release lock');
         }
     }
 }
 
 /**
- * Forcibly release a lock (manual override)
+ * Forcibly release all locks (manual override)
  */
 export async function forceReleaseLock(accessToken: string): Promise<void> {
-    const response: Response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=name='${LOCK_FILENAME}'`,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
+    const files = await listAllDriveFiles(
+        accessToken,
+        `name='${LOCK_FILENAME}'`,
+        'Failed to list locks for force release'
     );
 
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to list locks for force release');
-    }
-
-    const data: { files?: Array<{ id: string }> } = await response.json();
-
-    if (data.files && Array.isArray(data.files)) {
-        for (const file of data.files) {
-            await driveApiFetch(`${DRIVE_API_BASE}/files/${file.id}`, {
-                method: 'DELETE',
-                headers: {
-                    Authorization: `Bearer ${accessToken}`
-                }
-            });
-        }
+    for (const file of files) {
+        await deleteDriveFileChecked(accessToken, file.id, 'Failed to force release lock');
     }
 }
 
@@ -403,20 +443,10 @@ const EXPORTS_ROOT_FOLDER_NAME = `Path Logic Exports${getEnvSuffix()}`;
  */
 export async function ensureExportsParentFolder(accessToken: string): Promise<string> {
     const q = `mimeType='application/vnd.google-apps.folder' and name='${EXPORTS_ROOT_FOLDER_NAME}' and trashed=false and 'appDataFolder' in parents`;
-    const response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${encodeURIComponent(q)}`,
-        {
-            headers: { Authorization: `Bearer ${accessToken}` }
-        }
-    );
+    const folders = await listAllDriveFiles(accessToken, q, 'Failed to find export parent folder');
 
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to find export parent folder');
-    }
-
-    const data = (await response.json()) as { files?: Array<{ id: string }> };
-    if (data.files && data.files.length > 0 && data.files[0]?.id) {
-        return data.files[0].id;
+    if (folders.length > 0 && folders[0]?.id) {
+        return folders[0].id;
     }
 
     // Create root folder in appDataFolder
@@ -450,27 +480,23 @@ export async function createExportPackageFolder(
 ): Promise<{ id: string; name: string }> {
     const parentId = await ensureExportsParentFolder(accessToken);
 
-    // List existing subfolders to avoid overwriting and compute non-conflicting suffix if needed
+    // List all existing subfolders across pages to avoid overwriting and compute non-conflicting suffix if needed
     const q = `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-    const listRes = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${encodeURIComponent(q)}`,
-        {
-            headers: { Authorization: `Bearer ${accessToken}` }
-        }
+    const existingFolders = await listAllDriveFiles(
+        accessToken,
+        q,
+        'Failed to list existing export package folders'
     );
 
     let finalFolderName = baseFolderName;
-    if (listRes.ok) {
-        const data = (await listRes.json()) as { files?: Array<{ name: string }> };
-        const existingNames = new Set((data.files || []).map(f => f.name));
+    const existingNames = new Set(existingFolders.map(f => f.name));
 
-        if (existingNames.has(baseFolderName)) {
-            let counter = 1;
-            while (existingNames.has(`${baseFolderName}_${String(counter).padStart(2, '0')}`)) {
-                counter++;
-            }
-            finalFolderName = `${baseFolderName}_${String(counter).padStart(2, '0')}`;
+    if (existingNames.has(baseFolderName)) {
+        let counter = 1;
+        while (existingNames.has(`${baseFolderName}_${String(counter).padStart(2, '0')}`)) {
+            counter++;
         }
+        finalFolderName = `${baseFolderName}_${String(counter).padStart(2, '0')}`;
     }
 
     const createResponse = await driveApiFetch(`${DRIVE_API_BASE}/files`, {
@@ -495,29 +521,17 @@ export async function createExportPackageFolder(
 }
 
 /**
- * Lists all export package folders inside "Path Logic Exports".
+ * Lists all export package folders inside "Path Logic Exports" (follows nextPageToken pagination).
  */
 export async function listExportPackageFolders(accessToken: string): Promise<Array<IDriveFile>> {
     const parentId = await ensureExportsParentFolder(accessToken);
     const q = `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
 
-    const response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)`,
-        {
-            headers: { Authorization: `Bearer ${accessToken}` }
-        }
-    );
-
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to list export package folders');
-    }
-
-    const data = (await response.json()) as { files?: Array<IDriveFile> };
-    return data.files || [];
+    return listAllDriveFiles(accessToken, q, 'Failed to list export package folders');
 }
 
 /**
- * Lists all files inside a specific export package folder.
+ * Lists all files inside a specific export package folder (follows nextPageToken pagination).
  */
 export async function listFilesInPackageFolder(
     accessToken: string,
@@ -525,19 +539,7 @@ export async function listFilesInPackageFolder(
 ): Promise<Array<IDriveFile>> {
     const q = `'${folderId}' in parents and trashed=false`;
 
-    const response = await driveApiFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)`,
-        {
-            headers: { Authorization: `Bearer ${accessToken}` }
-        }
-    );
-
-    if (!response.ok) {
-        await handleResponseError(response, 'Failed to list files in package folder');
-    }
-
-    const data = (await response.json()) as { files?: Array<IDriveFile> };
-    return data.files || [];
+    return listAllDriveFiles(accessToken, q, 'Failed to list files in package folder');
 }
 
 /**
@@ -613,12 +615,9 @@ export async function deleteExportPackageFolder(
     accessToken: string,
     folderId: string
 ): Promise<void> {
-    const response = await driveApiFetch(`${DRIVE_API_BASE}/files/${folderId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${accessToken}` }
-    });
-
-    if (!response.ok && response.status !== 404) {
-        await handleResponseError(response, `Failed to delete export folder ${folderId}`);
-    }
+    await deleteDriveFileChecked(
+        accessToken,
+        folderId,
+        `Failed to delete export folder ${folderId}`
+    );
 }

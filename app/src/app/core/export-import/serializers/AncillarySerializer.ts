@@ -29,6 +29,11 @@ export const AncillarySerializer = {
             categories: (payload.categories || []).map(c => ({ ...c })),
             payees: (payload.payees || []).map(p => ({ ...p })),
             recurringSchedules: (payload.recurringSchedules || []).map(s => ({ ...s })),
+            ...(payload.transfers ? { transfers: payload.transfers.map(t => ({ ...t })) } : {}),
+            ...(payload.loanDetails ? { loanDetails: { ...payload.loanDetails } } : {}),
+            ...(payload.creditCardDetails
+                ? { creditCardDetails: { ...payload.creditCardDetails } }
+                : {}),
             featureFlags: sanitizeObject(payload.featureFlags || {}) as Record<string, boolean>,
             userSettings: sanitizeObject(payload.userSettings || {})
         };
@@ -58,6 +63,13 @@ export const AncillarySerializer = {
             recurringSchedules: Array.isArray(parsed.recurringSchedules)
                 ? parsed.recurringSchedules
                 : [],
+            ...(Array.isArray(parsed.transfers) ? { transfers: parsed.transfers } : {}),
+            ...(parsed.loanDetails && typeof parsed.loanDetails === 'object'
+                ? { loanDetails: parsed.loanDetails }
+                : {}),
+            ...(parsed.creditCardDetails && typeof parsed.creditCardDetails === 'object'
+                ? { creditCardDetails: parsed.creditCardDetails }
+                : {}),
             featureFlags: sanitizeObject(parsed.featureFlags || {}) as Record<string, boolean>,
             userSettings: sanitizeObject(parsed.userSettings || {})
         };

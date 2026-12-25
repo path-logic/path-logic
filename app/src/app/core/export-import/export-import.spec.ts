@@ -1,9 +1,18 @@
-import { AccountType, TransactionStatus } from '../domain/types';
+import {
+    AccountType,
+    TransactionStatus,
+    type Cents,
+    type IAccount,
+    type ISODateString,
+    type ITransaction,
+    type ITransfer
+} from '../domain/types';
 import { computeSHA256, decryptPayload, encryptPayload } from './crypto/payload-cipher';
 import { CorruptionDetector } from './engine/corruption-detector';
 import { ExportCleaner } from './engine/export-cleaner';
 import { ExportConsolidator } from './engine/export-consolidator';
 import { AncillarySerializer } from './serializers/AncillarySerializer';
+import { createExportPackage, decryptAncillarySettings } from './services/export-import-core';
 import type { IAncillaryPayload } from './types/export-import.types';
 
 describe('ExportImport Module', () => {
@@ -39,23 +48,154 @@ describe('ExportImport Module', () => {
     });
 
     describe('Payload Cipher & Hashing', () => {
-        it('should encrypt and decrypt payloads with AES-GCM 256', async () => {
+        it('should encrypt and decrypt payloads with PBKDF2 random-salt AES-GCM 256', async () => {
             const text = 'Hello Path Logic Encryption';
             const pass = 'secret-passphrase';
 
-            const encrypted = await encryptPayload(text, pass);
-            expect(encrypted).not.toBe(text);
+            const encrypted1 = await encryptPayload(text, pass);
+            const encrypted2 = await encryptPayload(text, pass);
+            expect(encrypted1).not.toBe(text);
+            // Random salt + random IV produce unique ciphertexts every time
+            expect(encrypted1).not.toBe(encrypted2);
 
-            const decrypted = await decryptPayload(encrypted, pass);
-            expect(decrypted).toBe(text);
+            expect(await decryptPayload(encrypted1, pass)).toBe(text);
+            expect(await decryptPayload(encrypted2, pass)).toBe(text);
         });
 
-        it('should compute consistent SHA-256 hashes', async () => {
+        it('should reject empty passphrases and wrong passphrases without hardcoded fallbacks', async () => {
+            await expect(encryptPayload('data', '')).rejects.toThrow(/passphrase is required/i);
+            const encrypted = await encryptPayload('secret', 'correct-pass');
+            await expect(decryptPayload(encrypted, '')).rejects.toThrow(/passphrase is required/i);
+            await expect(decryptPayload(encrypted, 'wrong-pass')).rejects.toThrow(
+                /Decryption failed/i
+            );
+        });
+
+        it('should compute consistent SHA-256 hashes and handle Uint8Array subarrays accurately', async () => {
             const data = 'Path Logic Checksum';
             const hash1 = await computeSHA256(data);
             const hash2 = await computeSHA256(data);
             expect(hash1).toBe(hash2);
             expect(hash1.length).toBe(64);
+
+            // Subarray test: hash ONLY bytes [3..7], NOT the full underlying ArrayBuffer
+            const full = new Uint8Array([0, 1, 2, 10, 20, 30, 40, 99, 100]);
+            const sub = full.subarray(3, 7);
+            const standalone = new Uint8Array([10, 20, 30, 40]);
+
+            expect(await computeSHA256(sub)).toBe(await computeSHA256(standalone));
+            expect(await computeSHA256(sub)).not.toBe(await computeSHA256(full));
+        });
+    });
+
+    describe('createExportPackage', () => {
+        it('avoids filename collisions for same-name accounts, includes openingBalance in balanceCents, and preserves transfers, loanDetails, and creditCardDetails', async () => {
+            const acc1: IAccount = {
+                id: 'acct-aaa-1111',
+                name: 'Checking',
+                type: AccountType.Checking,
+                institutionName: 'Bank A',
+                openingBalance: 10000 as Cents,
+                clearedBalance: 15000 as Cents,
+                pendingBalance: 15000 as Cents,
+                isActive: true,
+                createdAt: '2026-01-01' as ISODateString,
+                updatedAt: '2026-01-01' as ISODateString,
+                deletedAt: null,
+                creditCardDetails: {
+                    interestRate: 0.2199,
+                    creditLimit: 500000 as Cents,
+                    promotionalRates: []
+                }
+            };
+            const acc2: IAccount = {
+                id: 'acct-bbb-2222',
+                name: 'Checking',
+                type: AccountType.Mortgage,
+                institutionName: 'Bank B',
+                openingBalance: -20000000 as Cents,
+                clearedBalance: -19900000 as Cents,
+                pendingBalance: -19900000 as Cents,
+                isActive: true,
+                createdAt: '2026-01-01' as ISODateString,
+                updatedAt: '2026-01-01' as ISODateString,
+                deletedAt: null,
+                loanDetails: {
+                    originalAmount: 20000000 as Cents,
+                    interestRate: 0.06,
+                    termMonths: 360,
+                    monthlyPayment: 119910 as Cents,
+                    paymentDueDay: 1,
+                    startDate: '2026-01-01' as ISODateString
+                }
+            };
+            const transfer: ITransfer = {
+                id: 'xfer-1',
+                date: '2026-08-08' as ISODateString,
+                amount: 100000 as Cents,
+                fromAccountId: acc1.id,
+                toAccountId: acc2.id,
+                fromTransactionId: 'tx-1',
+                toTransactionId: 'tx-2',
+                fromAccountNameSnapshot: 'Checking',
+                toAccountNameSnapshot: 'Checking',
+                memo: 'Payment',
+                createdAt: '2026-08-08' as ISODateString,
+                updatedAt: '2026-08-08' as ISODateString,
+                deletedAt: null
+            };
+            const tx1: ITransaction = {
+                id: 'tx-1',
+                accountId: acc1.id,
+                payeeId: 'p1',
+                date: '2026-08-08' as ISODateString,
+                payee: 'Deposit',
+                memo: '',
+                totalAmount: 5000 as Cents,
+                status: TransactionStatus.Cleared,
+                splits: [{ id: 's1', categoryId: null, memo: '', amount: 5000 as Cents }],
+                checkNumber: null,
+                importHash: 'h1',
+                createdAt: '2026-08-08' as ISODateString,
+                updatedAt: '2026-08-08' as ISODateString
+            };
+
+            const pkg = await createExportPackage(
+                [
+                    { account: acc1, transactions: [tx1] },
+                    { account: acc2, transactions: [] }
+                ],
+                {
+                    categories: [],
+                    payees: [],
+                    recurringSchedules: [],
+                    transfers: [transfer],
+                    featureFlags: {},
+                    userSettings: {}
+                },
+                'test-export-pass'
+            );
+
+            // Unique filenames despite identical account names
+            const meta1 = pkg.metadata.accounts[0]!;
+            const meta2 = pkg.metadata.accounts[1]!;
+            expect(meta1.snakeCaseFilename).not.toBe(meta2.snakeCaseFilename);
+            expect(meta1.balanceCents).toBe(15000); // openingBalance (10000) + tx (5000)
+            expect(meta2.balanceCents).toBe(-20000000); // openingBalance (-20000000) + 0
+            expect(meta1.creditCardDetails?.creditLimit).toBe(500000);
+            expect(meta2.loanDetails?.termMonths).toBe(360);
+
+            // Ancillary file preserves transfers, loanDetails, and creditCardDetails
+            const ancFile = pkg.files.find(f => f.filename === 'ancillary_settings.enc');
+            expect(ancFile).toBeDefined();
+            const ancillary = await decryptAncillarySettings(
+                ancFile!.encryptedContent,
+                'test-export-pass'
+            );
+            expect(ancillary.transfers).toHaveLength(1);
+            expect(ancillary.transfers?.[0]?.id).toBe('xfer-1');
+            expect(ancillary.loanDetails?.[acc2.id]?.termMonths).toBe(360);
+            expect(ancillary.creditCardDetails?.[acc1.id]?.creditLimit).toBe(500000);
         });
     });
 
@@ -81,71 +221,108 @@ describe('ExportImport Module', () => {
     });
 
     describe('ExportConsolidator Diffing', () => {
-        it('should merge same-day exports without duplicating transactions', () => {
-            const pkg1 = {
-                folderName: '20260808_01',
-                metadata: {
-                    exportId: 'e1',
-                    createdAt: '2026-08-08T08:00:00.000Z',
-                    appVersion: '0.1.0',
-                    coreVersion: '0.1.0',
-                    accounts: [],
-                    ancillaryFile: {
-                        filename: 'anc.enc',
-                        sha256: 'a',
-                        algorithm: 'AES-GCM-256' as const
-                    },
-                    overallChecksum: 'chk1'
+        const makePkg = (
+            folderName: string,
+            createdAt: string,
+            transactions: Array<ITransaction>
+        ) => ({
+            folderName,
+            metadata: {
+                exportId: `e-${folderName}`,
+                createdAt,
+                appVersion: '0.1.0',
+                coreVersion: '0.1.0',
+                accounts: [],
+                ancillaryFile: {
+                    filename: 'anc.enc',
+                    sha256: 'a',
+                    algorithm: 'AES-GCM-256' as const
                 },
-                accounts: [
-                    {
-                        account: {
-                            id: 'acc1',
-                            name: 'Checking',
-                            type: AccountType.Checking,
-                            institutionName: 'Bank',
-                            clearedBalance: 1000,
-                            pendingBalance: 1000,
-                            isActive: true,
-                            createdAt: '2026-01-01',
-                            updatedAt: '2026-01-01',
-                            deletedAt: null
-                        },
-                        transactions: [
-                            {
-                                id: 't1',
-                                accountId: 'acc1',
-                                payeeId: 'p1',
-                                date: '2026-08-08',
-                                payee: 'Groceries',
-                                memo: '',
-                                totalAmount: -5000,
-                                status: TransactionStatus.Cleared,
-                                splits: [{ id: 's1', categoryId: null, memo: '', amount: -5000 }],
-                                checkNumber: null,
-                                importHash: 'h1',
-                                createdAt: '2026-08-08',
-                                updatedAt: '2026-08-08'
-                            }
-                        ]
-                    }
-                ],
-                ancillaryPayload: {
-                    categories: [],
-                    payees: [],
-                    recurringSchedules: [],
-                    featureFlags: { flag1: true },
-                    userSettings: {}
+                overallChecksum: 'chk'
+            },
+            accounts: [
+                {
+                    account: {
+                        id: 'acc1',
+                        name: 'Checking',
+                        type: AccountType.Checking,
+                        institutionName: 'Bank',
+                        clearedBalance: 1000,
+                        pendingBalance: 1000,
+                        isActive: true,
+                        createdAt: '2026-01-01',
+                        updatedAt: '2026-01-01',
+                        deletedAt: null
+                    },
+                    transactions
                 }
-            };
+            ],
+            ancillaryPayload: {
+                categories: [],
+                payees: [],
+                recurringSchedules: [],
+                featureFlags: { flag1: true },
+                userSettings: {}
+            }
+        });
 
-            const consolidated = ExportConsolidator.consolidateSameDayExports([pkg1], '20260808');
+        const makeTx = (id: string, memo: string = ''): ITransaction => ({
+            id,
+            accountId: 'acc1',
+            payeeId: 'p1',
+            date: '2026-08-08',
+            payee: 'Starbucks',
+            memo,
+            totalAmount: -500,
+            status: TransactionStatus.Cleared,
+            splits: [{ id: `s-${id}`, categoryId: null, memo, amount: -500 }],
+            checkNumber: null,
+            importHash: 'same-hash',
+            createdAt: '2026-08-08',
+            updatedAt: '2026-08-08'
+        });
+
+        it('preserves legitimate identical same-day transactions when IDs are present and merges updates across packages', () => {
+            const pkg1 = makePkg('20260808_01', '2026-08-08T08:00:00.000Z', [
+                makeTx('tx-1', 'Morning coffee'),
+                makeTx('tx-2', 'Afternoon coffee')
+            ]);
+            const pkg2 = makePkg('20260808_02', '2026-08-08T14:00:00.000Z', [
+                makeTx('tx-1', 'Morning coffee updated'),
+                makeTx('tx-2', 'Afternoon coffee')
+            ]);
+
+            const consolidated = ExportConsolidator.consolidateSameDayExports(
+                [pkg1, pkg2],
+                '20260808'
+            );
             expect(consolidated.mergedAccountCount).toBe(1);
-            expect(consolidated.mergedTransactionCount).toBe(1);
+            expect(consolidated.mergedTransactionCount).toBe(2);
+            expect(consolidated.accounts[0]?.transactions.find(t => t.id === 'tx-1')?.memo).toBe(
+                'Morning coffee updated'
+            );
+        });
+
+        it('preserves legitimate identical same-day QIF transactions without IDs using occurrence-indexed hashes', () => {
+            const pkg1 = makePkg('20260808_01', '2026-08-08T08:00:00.000Z', [
+                makeTx('', 'Coffee 1'),
+                makeTx('', 'Coffee 2')
+            ]);
+            const pkg2 = makePkg('20260808_02', '2026-08-08T14:00:00.000Z', [
+                makeTx('', 'Coffee 1'),
+                makeTx('', 'Coffee 2'),
+                makeTx('', 'Coffee 3')
+            ]);
+
+            const consolidated = ExportConsolidator.consolidateSameDayExports(
+                [pkg1, pkg2],
+                '20260808'
+            );
+            expect(consolidated.mergedTransactionCount).toBe(3);
         });
     });
 
-    describe('CorruptionDetector Integrty', () => {
+    describe('CorruptionDetector Integrity', () => {
         it('should detect checksum mismatch', async () => {
             const metadata = {
                 exportId: 'e1',

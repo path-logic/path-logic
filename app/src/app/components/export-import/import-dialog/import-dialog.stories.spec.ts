@@ -11,7 +11,7 @@ import type {
 } from '../../../core/export-import';
 import { ImportExportService } from '../../../services/import-export/import-export.service';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
-import { ImportDialogComponent } from './import-dialog.component';
+import { ImportDialogComponent, ImportDialogStep } from './import-dialog.component';
 import { ImportingStep, InspectionStep, ScanningStep } from './import-dialog.component.stories';
 
 describe('ImportDialogComponent (Storybook Interaction Spec Wrapper)', () => {
@@ -87,7 +87,7 @@ describe('ImportDialogComponent (Storybook Interaction Spec Wrapper)', () => {
         fixture.componentRef.setInput('visible', true);
         fixture.detectChanges();
 
-        fixture.componentInstance.step.set('scan');
+        fixture.componentInstance.step.set(ImportDialogStep.Scan);
         fixture.componentInstance.availableFolders.set([mockFolder]);
         fixture.detectChanges();
 
@@ -101,7 +101,7 @@ describe('ImportDialogComponent (Storybook Interaction Spec Wrapper)', () => {
         fixture.componentRef.setInput('visible', true);
         fixture.detectChanges();
 
-        fixture.componentInstance.step.set('inspect');
+        fixture.componentInstance.step.set(ImportDialogStep.Inspect);
         fixture.componentInstance.selectedFolder.set(mockFolder);
         fixture.componentInstance.selectedMetadata.set(mockFolder.metadata!);
         fixture.componentInstance.options.selectedAccountIdsToImport = ['acc-1'];
@@ -109,7 +109,7 @@ describe('ImportDialogComponent (Storybook Interaction Spec Wrapper)', () => {
 
         await InspectionStep.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(document.body.textContent).toContain('Selected Package');
-        expect(document.body.textContent).toContain('Binary Integrity Passed');
+        expect(document.body.textContent).toContain('Pending Key Verification');
     });
 
     it('executes ImportingStep story interaction test', async () => {
@@ -117,7 +117,7 @@ describe('ImportDialogComponent (Storybook Interaction Spec Wrapper)', () => {
         fixture.componentRef.setInput('visible', true);
         fixture.detectChanges();
 
-        fixture.componentInstance.step.set('importing');
+        fixture.componentInstance.step.set(ImportDialogStep.Importing);
         fixture.componentInstance.statusMessage.set('Importing selected ledgers and settings...');
         fixture.detectChanges();
 

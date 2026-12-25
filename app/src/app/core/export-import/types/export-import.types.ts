@@ -2,9 +2,12 @@ import type {
     AccountType,
     Cents,
     ICategory,
+    ICreditCardDetails,
+    ILoanDetails,
     IPayee,
     IRecurringSchedule,
-    ITransaction
+    ITransaction,
+    ITransfer
 } from '../../domain/types';
 
 /**
@@ -17,6 +20,9 @@ export interface IExportAccountMetadata {
     snakeCaseFilename: string;
     transactionCount: number;
     balanceCents: Cents;
+    openingBalance?: Cents;
+    loanDetails?: ILoanDetails;
+    creditCardDetails?: ICreditCardDetails;
     sha256: string;
 }
 
@@ -35,13 +41,17 @@ export interface IExportMetadata {
 }
 
 /**
- * Ancillary data structure (categories, payees, recurring schedules, feature flags, UI preferences)
+ * Ancillary data structure (categories, payees, recurring schedules, transfers, loan/credit details,
+ * feature flags, UI preferences).
  * STRICTLY EXCLUDES SENSITIVE API KEYS (e.g. Gemini / AI Key)
  */
 export interface IAncillaryPayload {
     categories: Array<ICategory>;
     payees: Array<IPayee>;
     recurringSchedules: Array<IRecurringSchedule>;
+    transfers?: Array<ITransfer>;
+    loanDetails?: Record<string, ILoanDetails>;
+    creditCardDetails?: Record<string, ICreditCardDetails>;
     featureFlags: Record<string, boolean>;
     userSettings: {
         baseCurrency?: string;
