@@ -1,0 +1,322 @@
+@if (open()) {
+    <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vault-dialog-title"
+        aria-describedby="vault-dialog-description"
+        data-testid="vault-passphrase-dialog"
+        class="fixed inset-0 z-[1300] bg-surface-950/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+    >
+        <div
+            class="w-full max-w-md bg-surface-0 border border-surface-200 rounded-xl shadow-2xl overflow-hidden"
+        >
+            <!-- Top Accent Bar -->
+            <div
+                class="h-1.5 w-full bg-gradient-to-r from-primary via-blue-500 to-indigo-600"
+            ></div>
+
+            <div class="p-6 sm:p-8 space-y-6">
+                <!-- Header -->
+                <div class="flex flex-col items-center text-center space-y-3">
+                    <div
+                        class="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shadow-inner"
+                    >
+                        <i
+                            [class]="
+                                isSetupMode()
+                                    ? 'pi pi-shield text-2xl text-primary'
+                                    : 'pi pi-lock text-2xl text-primary'
+                            "
+                            aria-hidden="true"
+                        ></i>
+                    </div>
+
+                    <div class="space-y-1">
+                        <h2
+                            id="vault-dialog-title"
+                            class="text-xl font-black tracking-tight text-surface-900"
+                        >
+                            @if (isSetupMode()) {
+                                Create Your Vault Passphrase
+                            } @else {
+                                Unlock Your Encrypted Vault
+                            }
+                        </h2>
+                        <p id="vault-dialog-description" class="text-xs text-surface-600">
+                            @if (isSetupMode()) {
+                                Set a private passphrase to encrypt your local ledger and Google
+                                Drive backups.
+                            } @else {
+                                Enter your vault passphrase to decrypt your financial ledger.
+                            }
+                        </p>
+                    </div>
+
+                    @if (userEmail()) {
+                        <div
+                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-100 border border-surface-200 text-[11px] font-medium text-surface-700"
+                        >
+                            <i class="pi pi-user text-[10px] text-primary" aria-hidden="true"></i>
+                            <span>{{ userEmail() }}</span>
+                        </div>
+                    }
+                </div>
+
+                <!-- Zero-Knowledge Notice -->
+                <div
+                    class="p-3.5 rounded-lg bg-surface-50 border border-surface-200 flex items-start gap-3 text-left"
+                >
+                    <i
+                        class="pi pi-verified text-base text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0"
+                        aria-hidden="true"
+                    ></i>
+                    <div class="space-y-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-surface-800">
+                            Zero-Knowledge Encryption (v2)
+                        </p>
+                        @if (isSetupMode()) {
+                            <p class="text-[11px] text-surface-600 leading-relaxed">
+                                Your passphrase is <strong>never stored or transmitted</strong>. We
+                                derive an AES-256-GCM key locally via PBKDF2 (310,000 iterations).
+                                If forgotten, encrypted backups cannot be recovered.
+                            </p>
+                        } @else {
+                            <p class="text-[11px] text-surface-600 leading-relaxed">
+                                Your passphrase stays strictly in browser memory for this session
+                                and is never saved to disk or sent to any server.
+                            </p>
+                        }
+                    </div>
+                </div>
+
+                <!-- Error Feedback -->
+                @if (displayedError()) {
+                    <div
+                        role="alert"
+                        data-testid="vault-error-banner"
+                        class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-left"
+                    >
+                        <i
+                            class="pi pi-exclamation-circle text-sm text-red-600 dark:text-red-400 mt-0.5 shrink-0"
+                            aria-hidden="true"
+                        ></i>
+                        <p class="text-xs font-medium text-red-700 dark:text-red-300">
+                            {{ displayedError() }}
+                        </p>
+                    </div>
+                }
+
+                <!-- Form -->
+                <form (ngSubmit)="onSubmit()" class="space-y-4">
+                    <div class="space-y-1.5">
+                        <label
+                            for="vault-passphrase-input"
+                            class="block text-xs font-bold text-surface-800"
+                        >
+                            Vault Passphrase
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="vault-passphrase-input"
+                                name="vaultPassphrase"
+                                [type]="showPassphrase() ? 'text' : 'password'"
+                                [attr.autocomplete]="
+                                    isSetupMode() ? 'new-password' : 'current-password'
+                                "
+                                [ngModel]="passphrase()"
+                                (ngModelChange)="onPassphraseInput($event)"
+                                [disabled]="isSubmitting()"
+                                placeholder="Enter vault passphrase"
+                                required
+                                class="w-full h-10 pl-3 pr-10 rounded-lg border border-surface-300 bg-surface-0 text-sm text-surface-900 placeholder:text-surface-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
+                            />
+                            <button
+                                type="button"
+                                (click)="toggleShowPassphrase()"
+                                [attr.aria-label]="
+                                    showPassphrase() ? 'Hide passphrase' : 'Show passphrase'
+                                "
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-surface-500 hover:text-surface-800 transition-colors"
+                            >
+                                <i
+                                    [class]="showPassphrase() ? 'pi pi-eye-slash' : 'pi pi-eye'"
+                                    aria-hidden="true"
+                                ></i>
+                            </button>
+                        </div>
+
+                        <!-- Strength indicator in Setup mode -->
+                        @if (isSetupMode()) {
+                            <div class="pt-1 space-y-1.5" data-testid="passphrase-strength">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="text-surface-500 font-medium">Strength</span>
+                                    <span
+                                        class="font-bold"
+                                        [class.text-surface-500]="
+                                            strength().level === PassphraseStrengthLevel.Empty
+                                        "
+                                        [class.text-red-600]="
+                                            strength().level === PassphraseStrengthLevel.Weak
+                                        "
+                                        [class.dark:text-red-400]="
+                                            strength().level === PassphraseStrengthLevel.Weak
+                                        "
+                                        [class.text-amber-600]="
+                                            strength().level === PassphraseStrengthLevel.Fair
+                                        "
+                                        [class.dark:text-amber-400]="
+                                            strength().level === PassphraseStrengthLevel.Fair
+                                        "
+                                        [class.text-emerald-700]="
+                                            strength().level === PassphraseStrengthLevel.Strong
+                                        "
+                                        [class.dark:text-emerald-400]="
+                                            strength().level === PassphraseStrengthLevel.Strong
+                                        "
+                                    >
+                                        {{ strength().label }}
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-1.5 h-1.5">
+                                    <div
+                                        class="rounded-full transition-colors"
+                                        [class.bg-surface-200]="strength().score < 1"
+                                        [class.bg-red-500]="
+                                            strength().level === PassphraseStrengthLevel.Weak
+                                        "
+                                        [class.bg-amber-500]="
+                                            strength().level === PassphraseStrengthLevel.Fair
+                                        "
+                                        [class.bg-emerald-500]="
+                                            strength().level === PassphraseStrengthLevel.Strong
+                                        "
+                                    ></div>
+                                    <div
+                                        class="rounded-full transition-colors"
+                                        [class.bg-surface-200]="strength().score < 2"
+                                        [class.bg-amber-500]="
+                                            strength().level === PassphraseStrengthLevel.Fair
+                                        "
+                                        [class.bg-emerald-500]="
+                                            strength().level === PassphraseStrengthLevel.Strong
+                                        "
+                                    ></div>
+                                    <div
+                                        class="rounded-full transition-colors"
+                                        [class.bg-surface-200]="strength().score < 3"
+                                        [class.bg-emerald-500]="
+                                            strength().level === PassphraseStrengthLevel.Strong
+                                        "
+                                    ></div>
+                                </div>
+                                <p class="text-[11px] text-surface-500">{{ strength().hint }}</p>
+                            </div>
+                        }
+                    </div>
+
+                    @if (isSetupMode()) {
+                        <div class="space-y-1.5">
+                            <label
+                                for="vault-confirm-passphrase-input"
+                                class="block text-xs font-bold text-surface-800"
+                            >
+                                Confirm Vault Passphrase
+                            </label>
+                            <div class="relative">
+                                <input
+                                    id="vault-confirm-passphrase-input"
+                                    name="confirmVaultPassphrase"
+                                    [type]="showConfirmPassphrase() ? 'text' : 'password'"
+                                    autocomplete="new-password"
+                                    [ngModel]="confirmPassphrase()"
+                                    (ngModelChange)="onConfirmPassphraseInput($event)"
+                                    [disabled]="isSubmitting()"
+                                    placeholder="Re-enter vault passphrase"
+                                    required
+                                    class="w-full h-10 pl-3 pr-10 rounded-lg border border-surface-300 bg-surface-0 text-sm text-surface-900 placeholder:text-surface-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
+                                />
+                                <button
+                                    type="button"
+                                    (click)="toggleShowConfirmPassphrase()"
+                                    [attr.aria-label]="
+                                        showConfirmPassphrase()
+                                            ? 'Hide confirmation passphrase'
+                                            : 'Show confirmation passphrase'
+                                    "
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-surface-500 hover:text-surface-800 transition-colors"
+                                >
+                                    <i
+                                        [class]="
+                                            showConfirmPassphrase()
+                                                ? 'pi pi-eye-slash'
+                                                : 'pi pi-eye'
+                                        "
+                                        aria-hidden="true"
+                                    ></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    <button
+                        type="submit"
+                        data-testid="vault-submit-btn"
+                        [disabled]="!canSubmit()"
+                        class="w-full h-11 rounded-lg bg-primary hover:bg-primary/90 text-white font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        @if (isSubmitting()) {
+                            <i class="pi pi-spin pi-spinner text-sm" aria-hidden="true"></i>
+                            <span>
+                                {{ isSetupMode() ? 'Encrypting Vault...' : 'Unlocking Vault...' }}
+                            </span>
+                        } @else {
+                            <i
+                                [class]="
+                                    isSetupMode() ? 'pi pi-shield text-sm' : 'pi pi-unlock text-sm'
+                                "
+                                aria-hidden="true"
+                            ></i>
+                            <span>
+                                {{ isSetupMode() ? 'Create Encrypted Vault' : 'Unlock Vault' }}
+                            </span>
+                        }
+                    </button>
+                </form>
+
+                <!-- Footer actions -->
+                <div
+                    class="pt-4 border-t border-surface-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
+                >
+                    @if (canSwitchMode()) {
+                        <button
+                            type="button"
+                            data-testid="vault-switch-mode-btn"
+                            (click)="switchMode()"
+                            [disabled]="isSubmitting()"
+                            class="text-primary hover:underline font-semibold text-left disabled:opacity-50"
+                        >
+                            @if (isSetupMode()) {
+                                Existing vault on another device? Unlock instead
+                            } @else {
+                                New to Path Logic? Create passphrase
+                            }
+                        </button>
+                    } @else {
+                        <span class="text-[11px] text-surface-500">AES-256-GCM • PBKDF2 v2</span>
+                    }
+
+                    <button
+                        type="button"
+                        data-testid="vault-signout-btn"
+                        (click)="onSignOut()"
+                        [disabled]="isSubmitting()"
+                        class="inline-flex items-center gap-1.5 text-surface-600 hover:text-red-600 dark:hover:text-red-400 font-semibold transition-colors disabled:opacity-50 shrink-0"
+                    >
+                        <i class="pi pi-sign-out text-xs" aria-hidden="true"></i>
+                        <span>Sign Out</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

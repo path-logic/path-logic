@@ -251,32 +251,44 @@ export class MarkdownViewerComponent {
         }
     };
 
-    readonly parsedHtml = computed<SafeHtml>(() => {
+    readonly parsedHtml = computed<SafeHtml | string>(() => {
         const rawMarkdown = this.content() || '';
         try {
-            // Configure marked instance with custom renderer
-            const markedInstance = new Marked();
-            markedInstance.use({ renderer: this.customRenderer });
-            const rawHtml = markedInstance.parse(rawMarkdown, { async: false }) as string;
-
-            // Secure sanitize output using DOMPurify
-            const purify =
-                typeof DOMPurify === 'function'
-                    ? (DOMPurify as unknown as (w: Window) => typeof DOMPurify)(window)
-                    : DOMPurify;
-
-            const sanitized = purify.sanitize(rawHtml, {
-                ADD_TAGS: ['use'],
-                ADD_ATTR: ['data-mermaid'],
-                USE_PROFILES: { html: true, svg: true }
-            });
-
+            const sanitized = this.parseAndSanitizeMarkdown(rawMarkdown);
             return this.sanitizer.bypassSecurityTrustHtml(sanitized);
         } catch (err: unknown) {
             console.error('Failed to parse markdown:', err);
-            return this.sanitizer.bypassSecurityTrustHtml(rawMarkdown);
+            return `<pre class="whitespace-pre-wrap break-words font-sans m-0">${this.escapeHtml(rawMarkdown)}</pre>`;
         }
     });
+
+    parseAndSanitizeMarkdown(rawMarkdown: string): string {
+        // Configure marked instance with custom renderer
+        const markedInstance = new Marked();
+        markedInstance.use({ renderer: this.customRenderer });
+        const rawHtml = markedInstance.parse(rawMarkdown, { async: false }) as string;
+
+        // Secure sanitize output using DOMPurify
+        const purify =
+            typeof DOMPurify === 'function'
+                ? (DOMPurify as unknown as (w: Window) => typeof DOMPurify)(window)
+                : DOMPurify;
+
+        return purify.sanitize(rawHtml, {
+            ADD_TAGS: ['use'],
+            ADD_ATTR: ['data-mermaid'],
+            USE_PROFILES: { html: true, svg: true }
+        });
+    }
+
+    private escapeHtml(text: string): string {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     constructor() {
         effect(() => {

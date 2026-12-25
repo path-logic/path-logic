@@ -1,6 +1,7 @@
 import type { Routes } from '@angular/router';
 
 import { authGuard } from './guards/auth.guard';
+import { devOnlyGuard } from './guards/dev-only.guard';
 
 /**
  * Application route configuration.
@@ -110,6 +111,7 @@ export const appRoutes: Routes = [
                     },
                     {
                         path: 'dev',
+                        canActivate: [devOnlyGuard],
                         children: [
                             {
                                 path: '',
@@ -157,6 +159,7 @@ export const appRoutes: Routes = [
                     },
                     {
                         path: 'style-guide',
+                        canActivate: [devOnlyGuard],
                         loadComponent: () =>
                             import('./pages/settings/style-guide/style-guide.component').then(
                                 m => m.StyleGuideComponent

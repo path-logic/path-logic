@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     effect,
     ElementRef,
     HostListener,
@@ -19,6 +20,7 @@ import {
     type IMessage
 } from '../../../services/ai-assistant/ai-assistant.service';
 import { GeminiService } from '../../../services/gemini/gemini.service';
+import { LlmProvider } from '../../../services/llm/llm.service';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 
 @Component({
@@ -39,6 +41,22 @@ export class AiAssistantSidebarComponent {
 
     readonly inputText = signal<string>('');
     readonly copiedMessage = signal<IMessage | null>(null);
+
+    readonly activeProviderLabel = computed<string>(() => {
+        if (typeof this.geminiService.selectedProvider !== 'function') {
+            return 'AI Assistant';
+        }
+        switch (this.geminiService.selectedProvider()) {
+            case LlmProvider.Anthropic:
+                return 'Anthropic Claude';
+            case LlmProvider.OpenAI:
+                return 'OpenAI';
+            case LlmProvider.Gemini:
+                return 'Google Gemini';
+            default:
+                return 'AI Assistant';
+        }
+    });
 
     constructor() {
         // Auto-scroll to bottom of chat container when a new message is added
@@ -102,9 +120,10 @@ export class AiAssistantSidebarComponent {
     }
 
     printMessagePdf(msg: IMessage, msgElement?: HTMLElement): void {
-        const contentHtml =
-            msgElement?.querySelector('.markdown-content')?.innerHTML ||
-            this.formatMarkdownToHtml(msg.text);
+        const renderedHtml = msgElement?.querySelector('.markdown-content')?.innerHTML;
+        const contentHtml = renderedHtml
+            ? this.sanitizeHtml(renderedHtml)
+            : this.formatMarkdownToHtml(msg.text);
 
         this.exportService.printContent(
             'AI Financial Analysis Report',
@@ -133,8 +152,10 @@ export class AiAssistantSidebarComponent {
         const messages = this.aiService.messages();
         let contentHtml = '';
         for (const msg of messages) {
-            const sender = msg.sender === 'user' ? 'User' : 'AI Financial Assistant';
-            const time = new Date(msg.timestamp).toLocaleTimeString();
+            const sender = this.escapeHtml(
+                msg.sender === 'user' ? 'User' : 'AI Financial Assistant'
+            );
+            const time = this.escapeHtml(new Date(msg.timestamp).toLocaleTimeString());
             contentHtml += `<div style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e5e7eb;">
                 <div style="font-size: 11px; font-weight: 700; color: #4b5563; margin-bottom: 6px;">${sender} — ${time}</div>
                 <div>${this.formatMarkdownToHtml(msg.text)}</div>
@@ -148,18 +169,38 @@ export class AiAssistantSidebarComponent {
         );
     }
 
+    parseMarkdownToRawHtml(markdown: string): string {
+        const markedInstance = new Marked();
+        return markedInstance.parse(markdown, { async: false }) as string;
+    }
+
     private formatMarkdownToHtml(markdown: string): string {
         try {
-            const markedInstance = new Marked();
-            const raw = markedInstance.parse(markdown, { async: false }) as string;
-            const purify =
-                typeof DOMPurify === 'function'
-                    ? (DOMPurify as unknown as (w: Window) => typeof DOMPurify)(window)
-                    : DOMPurify;
-            return purify.sanitize(raw);
-        } catch {
-            return markdown;
+            const raw = this.parseMarkdownToRawHtml(markdown);
+            return this.sanitizeHtml(raw);
+        } catch (err: unknown) {
+            console.error('Failed to format markdown for export:', err);
+            return `<pre style="white-space: pre-wrap; font-family: inherit;">${this.escapeHtml(markdown)}</pre>`;
         }
+    }
+
+    private sanitizeHtml(html: string): string {
+        const purify =
+            typeof DOMPurify === 'function'
+                ? (DOMPurify as unknown as (w: Window) => typeof DOMPurify)(window)
+                : DOMPurify;
+        return purify.sanitize(html, {
+            USE_PROFILES: { html: true, svg: true }
+        });
+    }
+
+    private escapeHtml(value: string): string {
+        return value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     @HostListener('document:click', ['$event?.target'])

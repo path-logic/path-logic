@@ -8,6 +8,7 @@ import { AiAssistantExportService } from '../../../services/ai-assistant-export/
 import type { IMessage } from '../../../services/ai-assistant/ai-assistant.service';
 import { AiAssistantService } from '../../../services/ai-assistant/ai-assistant.service';
 import { GeminiService } from '../../../services/gemini/gemini.service';
+import { LlmProvider } from '../../../services/llm/llm.service';
 import { MermaidService } from '../../../services/mermaid/mermaid.service';
 import { AiAssistantSidebarComponent } from './ai-assistant-sidebar.component';
 
@@ -37,9 +38,12 @@ describe('AiAssistantSidebarComponent', () => {
         sendMessage: vi.fn().mockResolvedValue(undefined)
     };
 
+    const mockSelectedProvider = signal<LlmProvider>(LlmProvider.Anthropic);
+
     const mockGeminiService = {
         hasKey: vi.fn(() => mockHasKey()),
-        apiKey: vi.fn().mockReturnValue('mock-api-key')
+        apiKey: vi.fn().mockReturnValue('mock-api-key'),
+        selectedProvider: vi.fn(() => mockSelectedProvider())
     };
 
     const mockExportService = {
@@ -303,5 +307,42 @@ describe('AiAssistantSidebarComponent', () => {
         expect(mockAiService.close).not.toHaveBeenCalled();
 
         document.body.removeChild(toggleBtn);
+    });
+
+    it('displays active provider label in API key banner instead of hardcoding Gemini', () => {
+        mockHasKey.set(false);
+        mockSelectedProvider.set(LlmProvider.Anthropic);
+        mockIsOpen.set(true);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Anthropic Claude API key');
+    });
+
+    it('escapes raw markdown if Marked throws while preparing print export', () => {
+        const parseSpy = vi.spyOn(component, 'parseMarkdownToRawHtml').mockImplementation(() => {
+            throw new Error('Marked failure');
+        });
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+            const maliciousMsg: IMessage = {
+                sender: 'assistant',
+                text: '<script>alert("xss")</script>',
+                timestamp: new Date('2026-09-12T10:00:00Z')
+            };
+
+            component.printMessagePdf(maliciousMsg);
+
+            expect(mockExportService.printContent).toHaveBeenCalledWith(
+                'AI Financial Analysis Report',
+                expect.stringContaining('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'),
+                expect.any(String)
+            );
+            const passedHtml = mockExportService.printContent.mock.calls[0]?.[1] as string;
+            expect(passedHtml).not.toContain('<script>');
+        } finally {
+            parseSpy.mockRestore();
+            consoleErrorSpy.mockRestore();
+        }
     });
 });

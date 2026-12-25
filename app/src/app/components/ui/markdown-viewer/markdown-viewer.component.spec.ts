@@ -108,4 +108,25 @@ describe('MarkdownViewerComponent', () => {
         expect(compiled.textContent).toContain('Diagram could not be rendered');
         expect(compiled.textContent).toContain('bad syntax');
     });
+
+    it('renders HTML-escaped plain text without bypassing sanitization if markdown parsing throws', () => {
+        const parseSpy = vi.spyOn(component, 'parseAndSanitizeMarkdown').mockImplementation(() => {
+            throw new Error('Marked parser crash');
+        });
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+            const payload = '<img src=x onerror=alert(1)><script>window.__xss=1</script>';
+            fixture.componentRef.setInput('content', payload);
+            fixture.detectChanges();
+
+            const compiled = fixture.nativeElement as HTMLElement;
+            expect(compiled.querySelector('script')).toBeNull();
+            expect(compiled.querySelector('img')).toBeNull();
+            expect(compiled.textContent).toContain('<script>window.__xss=1</script>');
+        } finally {
+            parseSpy.mockRestore();
+            consoleErrorSpy.mockRestore();
+        }
+    });
 });

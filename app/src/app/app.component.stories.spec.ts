@@ -51,10 +51,13 @@ describe('AppComponent (Storybook Interaction Spec Wrapper)', () => {
         isLoading: signal<boolean>(false),
         isDirty: signal<boolean>(false),
         syncStatus: signal<string>('idle'),
+        syncError: signal<string | null>(null),
         authError: signal<boolean>(false),
         hasLocalFallback: signal<boolean>(true),
         mergeCount: signal<number>(0),
         syncConflicts: signal<Array<any>>([]),
+        vaultPassphrase: signal<string | null>('mock-story-passphrase'),
+        setVaultPassphrase: vi.fn(),
         initialize: vi.fn().mockResolvedValue(undefined),
         commitToLocal: vi.fn().mockResolvedValue(undefined)
     };
@@ -79,6 +82,7 @@ describe('AppComponent (Storybook Interaction Spec Wrapper)', () => {
     };
 
     const mockThemeService = {
+        preference: signal<string>('light'),
         resolvedTheme: signal<string>('light'),
         setTheme: vi.fn(),
         toggleTheme: vi.fn()
