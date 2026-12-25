@@ -1,22 +1,30 @@
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../services/auth/auth.service';
+import { DemoModeService } from '../../services/demo-mode/demo-mode.service';
 import { PostHogService } from '../../services/posthog/posthog.service';
 import { SignInComponent } from './sign-in.component';
 
 describe('SignInComponent', () => {
     let fixture: ComponentFixture<SignInComponent>;
     let component: SignInComponent;
+    let router: Router;
 
     let mockAuthService: {
         currentUser: ReturnType<typeof signal<any>>;
         isLoggedIn: ReturnType<typeof signal<boolean>>;
         accessToken: ReturnType<typeof signal<string | null>>;
         signInWithGoogle: ReturnType<typeof vi.fn>;
+    };
+
+    let mockDemoModeService: {
+        isDemoMode: ReturnType<typeof signal<boolean>>;
+        startDemoSession: ReturnType<typeof vi.fn>;
+        exitDemoSession: ReturnType<typeof vi.fn>;
     };
 
     let mockPostHogService: {
@@ -33,6 +41,12 @@ describe('SignInComponent', () => {
             signInWithGoogle: vi.fn().mockResolvedValue(undefined)
         };
 
+        mockDemoModeService = {
+            isDemoMode: signal<boolean>(false),
+            startDemoSession: vi.fn().mockResolvedValue(undefined),
+            exitDemoSession: vi.fn()
+        };
+
         mockPostHogService = {
             posthog: {
                 capture: vi.fn()
@@ -44,10 +58,12 @@ describe('SignInComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: AuthService, useValue: mockAuthService },
+                { provide: DemoModeService, useValue: mockDemoModeService },
                 { provide: PostHogService, useValue: mockPostHogService }
             ]
         }).compileComponents();
 
+        router = TestBed.inject(Router);
         fixture = TestBed.createComponent(SignInComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -187,18 +203,40 @@ describe('SignInComponent', () => {
         });
     });
 
-    describe('Demo Mode & Access Gatekeeping', () => {
-        it('should strictly gatekeep authentication with no unencrypted demo bypass buttons', () => {
-            const demoButton = fixture.nativeElement.querySelector(
-                'button[data-testid="demo-entry"], .demo-button'
-            );
-            expect(demoButton).toBeNull();
+    describe('Try Demo Mode', () => {
+        it('renders the Try Demo Mode button alongside Google SSO', () => {
+            const demoBtn = fixture.nativeElement.querySelector(
+                '[data-testid="try-demo-mode-btn"]'
+            ) as HTMLButtonElement;
+            expect(demoBtn).not.toBeNull();
+            expect(demoBtn.textContent).toContain('Try Demo Mode');
         });
 
-        it('should ensure the only interactive auth action is Google SSO', () => {
-            const buttons = fixture.nativeElement.querySelectorAll('button');
-            expect(buttons.length).toBe(1);
-            expect(buttons[0].textContent).toContain('Continue with Google');
+        it('starts an isolated Demo Mode session and navigates to / on click', async () => {
+            const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+            const demoBtn = fixture.nativeElement.querySelector(
+                '[data-testid="try-demo-mode-btn"]'
+            ) as HTMLButtonElement;
+
+            demoBtn.click();
+            await fixture.whenStable();
+
+            expect(mockPostHogService.posthog.capture).toHaveBeenCalledWith('demo_mode_started');
+            expect(mockDemoModeService.startDemoSession).toHaveBeenCalledTimes(1);
+            expect(navSpy).toHaveBeenCalledWith('/');
+            expect(component.isStartingDemo()).toBe(false);
+        });
+
+        it('displays an error message if starting Demo Mode fails', async () => {
+            mockDemoModeService.startDemoSession.mockRejectedValueOnce(
+                new Error('WASM SQLite failed to load')
+            );
+
+            await component.tryDemoMode();
+            fixture.detectChanges();
+
+            expect(component.signInError()).toBe('WASM SQLite failed to load');
+            expect(component.isStartingDemo()).toBe(false);
         });
     });
 });

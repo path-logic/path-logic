@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
+import { DemoModeService } from '../../../services/demo-mode/demo-mode.service';
 import { SecurityManagerService } from '../../../services/security-manager/security-manager.service';
 import { AuthOverlayComponent } from '../../auth/auth-overlay/auth-overlay.component';
 import { SyncPendingBannerComponent } from '../../auth/sync-pending-banner/sync-pending-banner.component';
 import { ConflictResolutionModalComponent } from '../../sync/conflict-resolution-modal/conflict-resolution-modal.component';
 import { DriveReauthBannerComponent } from '../../sync/drive-reauth-banner/drive-reauth-banner.component';
 import { MergeSyncToastComponent } from '../../sync/merge-sync-toast/merge-sync-toast.component';
+import { DemoModeBannerComponent } from '../../ui/demo-mode-banner/demo-mode-banner.component';
 import { AiAssistantSidebarComponent } from '../ai-assistant-sidebar/ai-assistant-sidebar.component';
 import { BreadcrumbNavComponent } from '../breadcrumb-nav/breadcrumb-nav.component';
 import { FooterComponent } from '../footer/footer.component';
@@ -30,6 +32,7 @@ import { SidebarNavComponent } from '../sidebar-nav/sidebar-nav.component';
         AuthOverlayComponent,
         SyncPendingBannerComponent,
         DriveReauthBannerComponent,
+        DemoModeBannerComponent,
         ModelUpgradeBannerComponent,
         MergeSyncToastComponent,
         ConflictResolutionModalComponent,
@@ -41,6 +44,9 @@ import { SidebarNavComponent } from '../sidebar-nav/sidebar-nav.component';
 })
 export class AppShellComponent {
     private readonly securityManager: SecurityManagerService = inject(SecurityManagerService);
+    private readonly demoModeService: DemoModeService = inject(DemoModeService);
+
+    readonly isDemoMode = this.demoModeService.isDemoMode;
 
     /**
      * Whether the main content area should be scrollable.

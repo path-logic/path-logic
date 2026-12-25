@@ -201,6 +201,7 @@ describe('AppShellComponent', () => {
         const compiled = fixture.nativeElement as HTMLElement;
         expect(compiled.querySelector('security-overlay')).not.toBeNull();
         expect(compiled.querySelector('auth-overlay')).not.toBeNull();
+        expect(compiled.querySelector('demo-mode-banner')).not.toBeNull();
         expect(compiled.querySelector('sidebar-nav')).not.toBeNull();
         expect(compiled.querySelector('breadcrumb-nav')).not.toBeNull();
         expect(compiled.querySelector('ai-assistant-sidebar')).not.toBeNull();

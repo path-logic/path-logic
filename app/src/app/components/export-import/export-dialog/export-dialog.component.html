@@ -114,6 +114,31 @@
         }
     </form>
 
+    <!-- Instant Local Single-File QIF Export (No Google Drive Required) -->
+    <div
+        class="px-6 pb-6 pt-4 border-t border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-950 space-y-3"
+    >
+        <div class="flex items-start gap-3">
+            <div
+                class="w-8 h-8 rounded-lg bg-surface-100 dark:bg-surface-900 text-primary flex items-center justify-center shrink-0 mt-0.5"
+            >
+                <i class="pi pi-file-export text-xs" aria-hidden="true"></i>
+            </div>
+            <div class="space-y-0.5">
+                <p
+                    class="text-xs font-bold uppercase tracking-wider text-surface-900 dark:text-surface-100"
+                >
+                    Local QIF File Download
+                </p>
+                <p class="text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
+                    Download an unencrypted standard <code>.qif</code> ledger file directly to your
+                    device — no Google Drive connection required.
+                </p>
+            </div>
+        </div>
+        <local-qif-export-button [showAccountSelector]="true" />
+    </div>
+
     <ng-template pTemplate="footer">
         <div class="flex items-center justify-end gap-3 w-full pt-2">
             <button

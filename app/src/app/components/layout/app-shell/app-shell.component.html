@@ -4,8 +4,11 @@
     <!-- Security & Auth Guardrails -->
     <security-overlay [isVisible]="isIdle()" (unlocked)="resetTimers()" />
     <auth-overlay />
+    <demo-mode-banner />
     <sync-pending-banner />
-    <drive-reauth-banner />
+    @if (!isDemoMode()) {
+        <drive-reauth-banner />
+    }
     <model-upgrade-banner />
     <!-- Background Drive sync notifications -->
     <merge-sync-toast />

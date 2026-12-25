@@ -196,5 +196,12 @@ describe('ExportDialogComponent', () => {
             ) as HTMLButtonElement;
             expect(submitBtn.disabled).toBe(false);
         });
+
+        it('should render the embedded local QIF export control without requiring Drive', () => {
+            expect(document.body.textContent).toContain('Local QIF File Download');
+            expect(
+                document.body.querySelector('[data-testid="local-qif-export-container"]')
+            ).not.toBeNull();
+        });
     });
 });

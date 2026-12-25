@@ -2,12 +2,14 @@ import {
     type ApplicationConfig,
     ErrorHandler,
     inject,
+    isDevMode,
     provideAppInitializer,
     provideBrowserGlobalErrorListeners,
     provideZonelessChangeDetection
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
 import Lara from '@primeuix/themes/lara';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom } from 'rxjs';
@@ -86,6 +88,10 @@ export const appConfig: ApplicationConfig = {
                     }
                 }
             }
+        }),
+        provideServiceWorker('ngsw-worker.js', {
+            enabled: !isDevMode(),
+            registrationStrategy: 'registerWhenStable:30000'
         })
     ]
 };

@@ -17,6 +17,7 @@ import { PasswordModule } from 'primeng/password';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { ToastModule } from 'primeng/toast';
 import { ImportExportService } from '../../../services/import-export/import-export.service';
+import { LocalQifExportButtonComponent } from '../local-qif-export-button/local-qif-export-button.component';
 
 @Component({
     selector: 'app-export-dialog',
@@ -28,7 +29,8 @@ import { ImportExportService } from '../../../services/import-export/import-expo
         ButtonModule,
         PasswordModule,
         ProgressBarModule,
-        ToastModule
+        ToastModule,
+        LocalQifExportButtonComponent
     ],
     providers: [MessageService],
     templateUrl: './export-dialog.component.html',

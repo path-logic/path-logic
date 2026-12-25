@@ -1,0 +1,63 @@
+<div class="w-full space-y-2.5" data-testid="local-qif-export-container">
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        @if (showAccountSelector() && !accountId()) {
+            <div class="flex-1 min-w-0">
+                <label for="local-qif-account-select" class="sr-only">
+                    Select account for local QIF export
+                </label>
+                <select
+                    id="local-qif-account-select"
+                    aria-label="Account to export as QIF"
+                    data-testid="local-qif-account-select"
+                    [value]="selectedScopeAccountId()"
+                    (change)="onScopeAccountChange($event)"
+                    [disabled]="activeAccounts().length === 0"
+                    class="h-10 w-full text-xs px-3 bg-surface-50 dark:bg-surface-900 border border-surface-300 dark:border-surface-700 text-surface-900 dark:text-surface-100 rounded-lg focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    <option value="">
+                        All Accounts ({{ activeAccounts().length }} combined .qif)
+                    </option>
+                    @for (acc of activeAccounts(); track acc.id) {
+                        <option [value]="acc.id">
+                            {{ acc.name }} ({{ acc.institutionName || acc.type }})
+                        </option>
+                    }
+                </select>
+            </div>
+        }
+
+        <button
+            type="button"
+            data-testid="local-qif-download-btn"
+            [disabled]="!canExport()"
+            (click)="downloadLocalQif()"
+            [attr.aria-label]="label()"
+            [class]="
+                variant() === LocalQifButtonVariant.Primary
+                    ? 'min-h-[40px] px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shrink-0 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
+                    : 'min-h-[40px] px-4 py-2 rounded-lg bg-surface-0 dark:bg-surface-900 hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-800 dark:text-surface-100 border border-surface-300 dark:border-surface-700 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shrink-0 shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
+            "
+        >
+            @if (justDownloaded()) {
+                <i class="pi pi-check text-emerald-500 text-xs" aria-hidden="true"></i>
+                <span>Downloaded .QIF</span>
+            } @else {
+                <i class="pi pi-download text-primary text-xs" aria-hidden="true"></i>
+                <span>{{ label() }}</span>
+            }
+        </button>
+    </div>
+
+    @if (!canExport()) {
+        <p class="text-[11px] text-surface-500 dark:text-surface-400">
+            No active accounts available to export yet.
+        </p>
+    } @else if (lastExportSummary()) {
+        <p
+            data-testid="local-qif-export-summary"
+            class="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium"
+        >
+            {{ lastExportSummary() }}
+        </p>
+    }
+</div>
