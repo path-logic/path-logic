@@ -8,11 +8,12 @@ import {
     input,
     model,
     output,
-    signal
+    signal,
+    untracked
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { IAccount, ITransaction } from '@core';
-import { KnownCategory, Money, TransactionStatus } from '@core';
+import { KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
 
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
@@ -59,17 +60,33 @@ export class QuickEntryWidgetComponent {
         return this.accounts().find((a: IAccount): boolean => a.id === id);
     });
 
+    readonly isLoanAccount = computed((): boolean => {
+        const acc = this.selectedAccount();
+        return Boolean(acc && TypeGuards.isLoanAccount(acc.type));
+    });
+
     constructor() {
+        let lastSyncedAccountId: string | null = null;
+
         // Auto-select initial account or react to preselectedAccountId input
         effect(() => {
             const preselected = this.preselectedAccountId();
             if (preselected) {
                 this.selectedAccountId.set(preselected);
-            } else if (!this.selectedAccountId()) {
+            } else if (!untracked(() => this.selectedAccountId())) {
                 const first = this.accounts()[0];
                 if (first) {
                     this.selectedAccountId.set(first.id);
                 }
+            }
+        });
+
+        // Default loan accounts (Mortgage / Auto / Personal) to Payment (+amount reduces principal owed)
+        effect(() => {
+            const acc = this.selectedAccount();
+            if (acc && acc.id !== lastSyncedAccountId) {
+                lastSyncedAccountId = acc.id;
+                this.isExpense.set(!TypeGuards.isLoanAccount(acc.type));
             }
         });
     }

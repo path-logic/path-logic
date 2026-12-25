@@ -496,4 +496,135 @@ describe('AccountAugmentationService', () => {
             1
         );
     });
+
+    it('matches split mortgage payments against principal counter-transactions and extracts only principal when augmenting a Mortgage', async () => {
+        // 1. MNY Preview: Checking has a -$2,402.15 split payment (Principal -$465.24, Interest -$1,076.33, Insurance -$860.58)
+        // and Mortgage ALREADY has +$465.24 on the same date -> should NOT be flagged as missing/augmentable!
+        const parseResultMatched: IMnyParseResult = {
+            header: null,
+            tables: [],
+            accounts: [
+                {
+                    mnyAccountId: 10,
+                    name: 'Chase Checking',
+                    abbreviation: null,
+                    mnyType: 0,
+                    mappedType: AccountType.Checking,
+                    openingBalance: 1000000,
+                    accountNumber: null,
+                    isClosed: false,
+                    isFavorite: true
+                },
+                {
+                    mnyAccountId: 85,
+                    name: '304 Blackhawk',
+                    abbreviation: null,
+                    mnyType: 5,
+                    mappedType: AccountType.Mortgage,
+                    openingBalance: -32290000,
+                    accountNumber: null,
+                    isClosed: false,
+                    isFavorite: false
+                }
+            ],
+            categories: [],
+            payees: [],
+            transactions: [
+                {
+                    mnyTransactionId: 46353,
+                    mnyAccountId: 10,
+                    accountName: 'Chase Checking',
+                    linkedMnyAccountId: 85,
+                    date: '2026-10-01' as ISODateString,
+                    amount: -240215,
+                    payee: 'Chase Mortgage',
+                    memo: 'Monthly P&I + Escrow',
+                    category: null,
+                    checkNumber: null,
+                    clearedStatus: QifClearedStatus.Reconciled,
+                    splits: [
+                        { amount: -46524, category: '[304 Blackhawk]', memo: 'Principal' },
+                        { amount: -107633, category: 'Mortgage Interest', memo: 'Interest' },
+                        { amount: -86058, category: 'House Insurance', memo: 'Escrow' }
+                    ],
+                    importHash: 'h-46353'
+                },
+                {
+                    mnyTransactionId: 46355,
+                    mnyAccountId: 85,
+                    accountName: '304 Blackhawk',
+                    linkedMnyAccountId: 10,
+                    date: '2026-10-01' as ISODateString,
+                    amount: 46524,
+                    payee: 'Chase Mortgage',
+                    memo: 'Principal',
+                    category: null,
+                    checkNumber: null,
+                    clearedStatus: QifClearedStatus.Reconciled,
+                    splits: [{ amount: 46524, category: null, memo: 'Principal' }],
+                    importHash: 'h-46355'
+                }
+            ],
+            errors: [],
+            warnings: []
+        };
+
+        const previewMap = service.analyzeMnyPreview(parseResultMatched);
+        expect(previewMap.get(85)?.canBeAugmentedFromNames).toEqual([]);
+
+        // 2. Ledger Augmentation: When Mortgage is genuinely missing the counter-transaction for a split payment,
+        // augmenting must post ONLY the Principal split (+46524), decreasing the mortgage debt, NOT the full +240215!
+        const ledgerStore = TestBed.inject(LedgerStore);
+        ledgerStore.accounts.set([mockChecking, mockMortgage]);
+        const splitCheckingTx: ITransaction = {
+            id: 'tx-chk-split-mort',
+            accountId: 'acct-checking',
+            payeeId: 'p-mort',
+            payee: 'Wells Fargo Home Mortgage',
+            date: '2026-10-01' as ISODateString,
+            memo: 'Payment [Home Mortgage]',
+            totalAmount: -240215,
+            status: TransactionStatus.Reconciled,
+            splits: [
+                {
+                    id: 'sp-prin',
+                    categoryId: null,
+                    memo: '[Home Mortgage] Principal',
+                    amount: -46524
+                },
+                {
+                    id: 'sp-int',
+                    categoryId: 'cat-mortgage-interest',
+                    memo: 'Mortgage Interest',
+                    amount: -107633
+                },
+                {
+                    id: 'sp-esc',
+                    categoryId: 'cat-property-tax',
+                    memo: 'Escrow Taxes & Insurance',
+                    amount: -86058
+                }
+            ],
+            checkNumber: null,
+            importHash: 'h-chk-split',
+            createdAt: '2026-10-01T00:00:00.000Z' as ISODateString,
+            updatedAt: '2026-10-01T00:00:00.000Z' as ISODateString
+        };
+        ledgerStore.transactions.set([splitCheckingTx]);
+
+        const report = service.analyzeLedgerAccounts(
+            [mockChecking, mockMortgage],
+            [splitCheckingTx],
+            false
+        );
+        expect(report.opportunities.length).toBe(1);
+        expect(report.opportunities[0]?.candidateTransactions[0]?.augmentedAmount).toBe(46524);
+
+        service.setAllOpportunitiesReviewDecision(AugmentationReviewDecision.Accept);
+        await service.applyNotificationReviewDecisions();
+
+        const mortTxs = ledgerStore.transactions().filter(t => t.accountId === 'acct-mortgage');
+        expect(mortTxs.length).toBe(1);
+        expect(mortTxs[0]?.totalAmount).toBe(46524);
+    });
 });

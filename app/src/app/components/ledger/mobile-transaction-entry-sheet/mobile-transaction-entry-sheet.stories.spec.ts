@@ -15,7 +15,12 @@ import {
 } from '../../../core';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { MobileTransactionEntrySheetComponent } from './mobile-transaction-entry-sheet.component';
-import { DarkMode, Default, EditMode } from './mobile-transaction-entry-sheet.component.stories';
+import {
+    DarkMode,
+    Default,
+    EditMode,
+    MortgageSheet
+} from './mobile-transaction-entry-sheet.component.stories';
 
 describe('MobileTransactionEntrySheetComponent (Storybook Interaction Spec Wrapper)', () => {
     let fixture: ComponentFixture<MobileTransactionEntrySheetComponent>;
@@ -40,6 +45,19 @@ describe('MobileTransactionEntrySheetComponent (Storybook Interaction Spec Wrapp
             institutionName: 'Ally',
             clearedBalance: 1500000 as Cents,
             pendingBalance: 1500000 as Cents,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2026-01-01T00:00:00Z' as ISODateString,
+            updatedAt: '2026-01-01T00:00:00Z' as ISODateString
+        },
+        {
+            id: 'acc-mort',
+            name: '304 Blackhawk Mortgage',
+            type: AccountType.Mortgage,
+            institutionName: 'Chase Home Lending',
+            openingBalance: -32290000 as Cents,
+            clearedBalance: -24501552 as Cents,
+            pendingBalance: -24501552 as Cents,
             isActive: true,
             deletedAt: null,
             createdAt: '2026-01-01T00:00:00Z' as ISODateString,
@@ -127,5 +145,15 @@ describe('MobileTransactionEntrySheetComponent (Storybook Interaction Spec Wrapp
 
         await DarkMode.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(document.body.textContent).toContain('New Transaction');
+    });
+
+    it('executes MortgageSheet story interaction test', async () => {
+        fixture = TestBed.createComponent(MobileTransactionEntrySheetComponent);
+        fixture.componentRef.setInput('visible', true);
+        fixture.componentRef.setInput('accountId', 'acc-mort');
+        fixture.detectChanges();
+
+        await MortgageSheet.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(document.body.textContent).toContain('Payment');
     });
 });

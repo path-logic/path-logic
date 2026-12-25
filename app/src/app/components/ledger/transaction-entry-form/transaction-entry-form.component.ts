@@ -3,14 +3,16 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     input,
     output,
-    signal
+    signal,
+    untracked
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { IAccount, IPayee, ISODateString, ISplit, ITransaction } from '@core';
-import { AccountType, TransactionStatus } from '@core';
+import { AccountType, TransactionStatus, TypeGuards } from '@core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
@@ -65,8 +67,30 @@ export class TransactionEntryFormComponent {
         return this.accounts().find(a => a.id === id) || null;
     });
 
+    readonly isLoanAccount = computed<boolean>(() => {
+        const acc = this.activeAccount();
+        return Boolean(acc && TypeGuards.isLoanAccount(acc.type));
+    });
+
     // Form State
     mode = signal<EntryMode>('expense');
+    private lastSyncedAccountId: string | null = null;
+
+    constructor() {
+        effect(() => {
+            const acc = this.activeAccount();
+            const isLoan = this.isLoanAccount();
+            if (!acc) return;
+            if (this.lastSyncedAccountId !== acc.id) {
+                this.lastSyncedAccountId = acc.id;
+                untracked(() => {
+                    if (!this.editingTransaction()) {
+                        this.mode.set(isLoan ? 'deposit' : 'expense');
+                    }
+                });
+            }
+        });
+    }
 
     entryDate = signal<string>(new Date().toISOString().split('T')[0] || '');
     entryCheckNumber = signal<string>('');
@@ -343,7 +367,24 @@ export class TransactionEntryFormComponent {
             const toAcc = this.transferToAccountId();
             if (!toAcc) return;
             const absoluteAmount = Math.abs(centsAmount);
-            await this.ledgerStore.recordTransfer(account.id, toAcc, absoluteAmount, date, memo);
+            if (this.isLoanAccount()) {
+                // On a Mortgage / Loan ledger, a transfer payment flows FROM the selected bank account INTO the loan
+                await this.ledgerStore.recordTransfer(
+                    toAcc,
+                    account.id,
+                    absoluteAmount,
+                    date,
+                    memo
+                );
+            } else {
+                await this.ledgerStore.recordTransfer(
+                    account.id,
+                    toAcc,
+                    absoluteAmount,
+                    date,
+                    memo
+                );
+            }
 
             // Reset form
             this.resetForm();
@@ -468,6 +509,7 @@ export class TransactionEntryFormComponent {
 
     resetForm(): void {
         this.editingTransaction.set(null);
+        this.mode.set(this.isLoanAccount() ? 'deposit' : 'expense');
         this.entryAmount.set(null);
         this.entryMemo.set('');
         this.entryCheckNumber.set('');

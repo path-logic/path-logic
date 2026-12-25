@@ -11,7 +11,9 @@ import { generateImportHash } from '../engine/hashing';
 export enum QIFAccountType {
     Bank = 'Bank',
     CCard = 'CCard',
-    Cash = 'Cash'
+    Cash = 'Cash',
+    OthL = 'Oth L',
+    Mort = 'Mort'
 }
 
 export interface IParseError {
@@ -80,6 +82,8 @@ export class QIFParser {
                 if (typeHeader === 'Bank') currentAccountType = QIFAccountType.Bank;
                 else if (typeHeader === 'CCard') currentAccountType = QIFAccountType.CCard;
                 else if (typeHeader === 'Cash') currentAccountType = QIFAccountType.Cash;
+                else if (typeHeader === 'Oth L') currentAccountType = QIFAccountType.OthL;
+                else if (typeHeader === 'Mort') currentAccountType = QIFAccountType.Mort;
                 else {
                     result.warnings.push({
                         code: 'UNKNOWN_ACCOUNT_TYPE',

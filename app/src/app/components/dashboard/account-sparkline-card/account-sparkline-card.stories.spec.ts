@@ -9,6 +9,7 @@ import {
     Checking,
     CreditWithUtilizationCeiling,
     HeroFullWidth,
+    MortgageAmortization,
     ZeroBalanceMuted
 } from './account-sparkline-card.component.stories';
 
@@ -96,5 +97,18 @@ describe('AccountSparklineCardComponent (Storybook Interaction Spec Wrapper)', (
         zeroFixture.componentRef.setInput('telemetry', ZeroBalanceMuted.args?.telemetry ?? null);
         zeroFixture.detectChanges();
         await ZeroBalanceMuted.play?.({ canvasElement: zeroFixture.nativeElement } as never);
+
+        const mortFixture: ComponentFixture<AccountSparklineCardComponent> =
+            TestBed.createComponent(AccountSparklineCardComponent);
+        mortFixture.componentRef.setInput(
+            'account',
+            MortgageAmortization.args?.account ?? mockChecking
+        );
+        mortFixture.componentRef.setInput(
+            'telemetry',
+            MortgageAmortization.args?.telemetry ?? null
+        );
+        mortFixture.detectChanges();
+        await MortgageAmortization.play?.({ canvasElement: mortFixture.nativeElement } as never);
     });
 });

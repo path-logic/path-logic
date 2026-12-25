@@ -38,6 +38,19 @@ const mockAccounts: Array<IAccount> = [
         deletedAt: null,
         createdAt: '2026-01-01T00:00:00Z' as ISODateString,
         updatedAt: '2026-01-01T00:00:00Z' as ISODateString
+    },
+    {
+        id: 'acc-mort',
+        name: '304 Blackhawk Mortgage',
+        type: AccountType.Mortgage,
+        institutionName: 'Chase Home Lending',
+        openingBalance: -32290000 as Cents,
+        clearedBalance: -24501552 as Cents,
+        pendingBalance: -24501552 as Cents,
+        isActive: true,
+        deletedAt: null,
+        createdAt: '2026-01-01T00:00:00Z' as ISODateString,
+        updatedAt: '2026-01-01T00:00:00Z' as ISODateString
     }
 ];
 
@@ -190,5 +203,27 @@ export const DarkMode: Story = {
     },
     parameters: {
         theme: 'dark'
+    }
+};
+
+export const MortgageSheet: Story = {
+    args: {
+        visible: true,
+        accountId: 'acc-mort'
+    },
+    render: args => ({
+        props: args,
+        template: `
+            <app-mobile-transaction-entry-sheet
+                [visible]="visible"
+                [accountId]="accountId"
+            ></app-mobile-transaction-entry-sheet>
+        `
+    }),
+    play: async ({ canvasElement }) => {
+        const body = within(canvasElement.ownerDocument.body);
+        const paymentRadio = await body.findByRole('radio', { name: /^Payment$/i });
+        await expect(paymentRadio).toHaveAttribute('aria-checked', 'true');
+        await expect(await body.findByText(/Pay To \/ Lender/i)).toBeInTheDocument();
     }
 };

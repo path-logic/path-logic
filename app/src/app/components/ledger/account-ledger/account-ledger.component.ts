@@ -20,6 +20,7 @@ import {
     KnownCategory,
     Money,
     TransactionStatus,
+    TypeGuards,
     resolveImportTransactionStatus
 } from '@core';
 import { MessageService } from 'primeng/api';
@@ -150,28 +151,49 @@ export class AccountLedgerComponent implements OnInit, OnDestroy {
         return txs;
     });
 
-    readonly clearedBalance = computed(() =>
-        this.filteredTransactions()
-            .filter(
-                tx =>
-                    tx.status === TransactionStatus.Cleared ||
-                    tx.status === TransactionStatus.Reconciled
-            )
-            .reduce((sum, tx) => sum + tx.totalAmount, 0)
-    );
-
-    readonly pendingBalance = computed(() =>
-        this.filteredTransactions()
-            .filter(tx => tx.status === TransactionStatus.Pending)
-            .reduce((sum, tx) => sum + tx.totalAmount, 0)
-    );
-
     readonly activeAccount = computed(() => {
         const accs = this.accounts();
         const id = this.activeAccountId();
         if (!id && accs.length > 0) return accs[0];
         return accs.find(a => a.id === id) ?? null;
     });
+
+    readonly activeAccountOpeningBalance = computed<number>(() => {
+        const acc = this.activeAccount();
+        if (!acc) return 0;
+        if (acc.openingBalance !== undefined) return acc.openingBalance;
+        const hasTxs = this.transactions().some(tx => tx.accountId === acc.id);
+        return !hasTxs && acc.clearedBalance !== 0 ? acc.clearedBalance : 0;
+    });
+
+    readonly clearedBalance = computed(() => {
+        const accId = this.activeAccount()?.id ?? this.activeAccountId();
+        const allTxs = this.transactions();
+        const acctTxs = accId ? allTxs.filter(tx => tx.accountId === accId) : allTxs;
+        const clearedTxSum = acctTxs
+            .filter(
+                tx =>
+                    tx.status === TransactionStatus.Cleared ||
+                    tx.status === TransactionStatus.Reconciled
+            )
+            .reduce((sum, tx) => sum + tx.totalAmount, 0);
+        return this.activeAccountOpeningBalance() + clearedTxSum;
+    });
+
+    readonly formattedHeaderClearedBalance = computed<string>(() => {
+        const bal = this.clearedBalance();
+        const acc = this.activeAccount();
+        if (acc && TypeGuards.isLoanAccount(acc.type) && bal <= 0) {
+            return Money.formatCurrency(Math.abs(bal));
+        }
+        return Money.formatCurrency(bal);
+    });
+
+    readonly pendingBalance = computed(() =>
+        this.filteredTransactions()
+            .filter(tx => tx.status === TransactionStatus.Pending)
+            .reduce((sum, tx) => sum + tx.totalAmount, 0)
+    );
 
     readonly hasUncategorizedTransactions = computed(() => {
         return this.filteredTransactions().some(tx =>
@@ -588,15 +610,27 @@ export class AccountLedgerComponent implements OnInit, OnDestroy {
                 return 'pi-credit-card';
             case AccountType.Cash:
                 return 'pi-wallet';
+            case AccountType.Mortgage:
+                return 'pi-home';
+            case AccountType.AutoLoan:
+                return 'pi-car';
+            case AccountType.PersonalLoan:
+                return 'pi-percentage';
             default:
                 return 'pi-building-columns';
         }
     }
 
     getAccountBalance(accId: string): number {
-        return this.transactions()
-            .filter(t => t.accountId === accId)
-            .reduce((s, t) => s + t.totalAmount, 0);
+        const acc = this.accounts().find(a => a.id === accId);
+        const acctTxs = this.transactions().filter(t => t.accountId === accId);
+        const opening =
+            acc?.openingBalance !== undefined
+                ? acc.openingBalance
+                : acctTxs.length === 0 && acc?.clearedBalance
+                  ? acc.clearedBalance
+                  : 0;
+        return opening + acctTxs.reduce((s, t) => s + t.totalAmount, 0);
     }
 
     // ── Icons ─────────────────────────────────────────────────────────────────

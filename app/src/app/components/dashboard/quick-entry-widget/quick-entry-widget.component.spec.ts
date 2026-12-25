@@ -128,4 +128,46 @@ describe('QuickEntryWidgetComponent', () => {
         component.payee.set('Netflix');
         expect(component.payee()).toBe('Netflix');
     });
+
+    it('defaults Mortgage quick entry to Payment (+amount) so payments decrease mortgage balance owed', async () => {
+        mockAccounts.set([
+            {
+                id: 'acc-1',
+                name: 'Checking',
+                institutionName: 'Chase',
+                type: 'checking',
+                balance: 100000,
+                isActive: true
+            },
+            {
+                id: 'acc-mort',
+                name: '304 Blackhawk',
+                institutionName: 'Chase Home Lending',
+                type: 'mortgage',
+                balance: -24501552,
+                isActive: true
+            }
+        ]);
+
+        fixture.componentRef.setInput('preselectedAccountId', 'acc-mort');
+        fixture.detectChanges();
+
+        expect(component.selectedAccountId()).toBe('acc-mort');
+        expect(component.isLoanAccount()).toBe(true);
+        expect(component.isExpense()).toBe(false);
+
+        component.payee.set('Chase Home Lending');
+        component.category.set('Principal Payment');
+        component.amountString.set('649.20');
+
+        await component.saveTransaction();
+
+        expect(ledgerStore.addTransaction).toHaveBeenCalledWith(
+            expect.objectContaining({
+                accountId: 'acc-mort',
+                payee: 'Chase Home Lending',
+                totalAmount: 64920
+            })
+        );
+    });
 });

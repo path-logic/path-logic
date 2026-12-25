@@ -118,7 +118,7 @@
                     </p>
                     @if ($any(row.original).runningBalance !== undefined) {
                         <p class="text-[10px] font-mono text-content-muted">
-                            bal: {{ formatMoney($any(row.original).runningBalance) }}
+                            bal: {{ formatRunningBalance($any(row.original).runningBalance) }}
                         </p>
                     }
                 </div>
@@ -334,18 +334,32 @@
                                             @case ('balance') {
                                                 <div
                                                     class="font-mono font-bold text-xs"
-                                                    [class.text-red-500]="$any(cell.getValue()) < 0"
+                                                    [class.text-content-primary]="
+                                                        isLoanAccount() &&
+                                                        $any(cell.getValue()) <= 0
+                                                    "
+                                                    [class.text-red-500]="
+                                                        !isLoanAccount() &&
+                                                        $any(cell.getValue()) < 0
+                                                    "
                                                     [class.dark:text-red-400]="
+                                                        !isLoanAccount() &&
                                                         $any(cell.getValue()) < 0
                                                     "
                                                     [class.text-emerald-700]="
-                                                        $any(cell.getValue()) >= 0
+                                                        $any(cell.getValue()) > 0 ||
+                                                        (!isLoanAccount() &&
+                                                            $any(cell.getValue()) === 0)
                                                     "
                                                     [class.dark:text-emerald-400]="
-                                                        $any(cell.getValue()) >= 0
+                                                        $any(cell.getValue()) > 0 ||
+                                                        (!isLoanAccount() &&
+                                                            $any(cell.getValue()) === 0)
                                                     "
                                                 >
-                                                    {{ formatCurrency($any(cell.getValue())) }}
+                                                    {{
+                                                        formatRunningBalance($any(cell.getValue()))
+                                                    }}
                                                 </div>
                                             }
                                         }

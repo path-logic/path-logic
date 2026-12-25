@@ -17,6 +17,7 @@ import type { ILockStatus } from '../../lib/storage/GoogleDriveAdapter';
 import { saveLocalSnapshot } from '../../lib/storage/LocalPersistenceAdapter';
 import {
     applyReconciliationBatch,
+    deleteCategory,
     deleteRecurringSchedule,
     deleteTransaction,
     exportDatabase,
@@ -36,7 +37,7 @@ import {
     insertRecurringSchedule,
     insertTransaction,
     insertTransactions,
-    insertTransfer,
+    insertTransferAtomic,
     loadDatabase,
     mergePayeesInDb,
     purgeAccountCascade,
@@ -45,6 +46,7 @@ import {
     restoreAccountCascade,
     softDeleteAccountCascade,
     updateAccount,
+    updateCategory,
     updatePayee,
     updateRecurringSchedule,
     updateTransaction,
@@ -110,9 +112,18 @@ export class LedgerStore {
 
     /**
      * Firebase UID — set by SyncService after auth resolves.
-     * Used by commitToLocal() for encryption.
+     * Used by commitToLocal() for scoping IndexedDB snapshots.
      */
     userId: string | null = null;
+
+    /**
+     * In-memory user-chosen v2 vault passphrase (never persisted to localStorage).
+     */
+    readonly vaultPassphrase: WritableSignal<string | null> = signal<string | null>(null);
+
+    setVaultPassphrase(passphrase: string | null): void {
+        this.vaultPassphrase.set(passphrase && passphrase.length > 0 ? passphrase : null);
+    }
 
     // --- Database initialization ---
 
@@ -147,6 +158,7 @@ export class LedgerStore {
     async addTransaction(tx: ITransaction): Promise<void> {
         insertTransaction(tx);
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -154,6 +166,7 @@ export class LedgerStore {
     async addTransactions(txs: Array<ITransaction>): Promise<void> {
         insertTransactions(txs);
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -161,6 +174,7 @@ export class LedgerStore {
     async updateTransaction(tx: ITransaction): Promise<void> {
         updateTransaction(tx);
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -168,6 +182,7 @@ export class LedgerStore {
     async removeTransaction(txId: string): Promise<void> {
         deleteTransaction(txId);
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -181,14 +196,21 @@ export class LedgerStore {
         date: ISODateString,
         memo: string
     ): Promise<void> {
+        if (!Number.isFinite(amount) || amount <= 0) {
+            throw new Error('Transfer amount must be greater than zero');
+        }
         const fromAccount = this.accounts().find(a => a.id === fromAccountId);
         const toAccount = this.accounts().find(a => a.id === toAccountId);
         if (!fromAccount || !toAccount) throw new Error('Transfer accounts not found');
 
         const now = new Date().toISOString() as ISODateString;
-        const transferId = `transfer-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-        const fromTxId = `tx-${Date.now()}-1`;
-        const toTxId = `tx-${Date.now()}-2`;
+        const makeId = (prefix: string): string =>
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? `${prefix}-${crypto.randomUUID()}`
+                : `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+        const transferId = makeId('transfer');
+        const fromTxId = makeId('tx');
+        const toTxId = makeId('tx');
 
         // Ensure transfer payee exists
         const payeeName = 'Transfer';
@@ -261,11 +283,10 @@ export class LedgerStore {
             deletedAt: null
         };
 
-        insertTransaction(fromTx);
-        insertTransaction(toTx);
-        insertTransfer(transferRecord);
+        insertTransferAtomic(fromTx, toTx, transferRecord);
 
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -278,6 +299,7 @@ export class LedgerStore {
         applyReconciliationBatch(newPayees, txsToImport, txsToUpdate);
         this.payees.set(getAllPayees());
         this.transactions.set(getAllTransactions());
+        this.accounts.set(getAllAccounts());
         await this.commitToLocal();
         this.isDirty.set(true);
     }
@@ -371,6 +393,7 @@ export class LedgerStore {
 
         insertPayee(newPayee);
         this.payees.set(getAllPayees());
+        await this.commitToLocal();
         this.isDirty.set(true);
         return newPayee;
     }
@@ -394,6 +417,23 @@ export class LedgerStore {
         await this.commitToLocal();
         this.isDirty.set(true);
         return newCat;
+    }
+
+    async updateCategory(category: ICategory): Promise<void> {
+        updateCategory(category);
+        this.categories.set(getAllCategories());
+        await this.commitToLocal();
+        this.isDirty.set(true);
+    }
+
+    async deleteCategory(categoryId: string): Promise<void> {
+        deleteCategory(categoryId);
+        this.categories.set(getAllCategories());
+        this.transactions.set(getAllTransactions());
+        this.payees.set(getAllPayees());
+        this.schedules.set(getAllRecurringSchedules());
+        await this.commitToLocal();
+        this.isDirty.set(true);
     }
 
     // --- Category Aliases ---
@@ -526,6 +566,16 @@ export class LedgerStore {
             const conflict = this.syncConflicts().find(c => c.id === id);
             if (conflict) {
                 const now = new Date().toISOString();
+                const existingLocal = this.transactions().find(t => t.id === id);
+                const theirsSplits =
+                    'splits' in conflict.theirs && Array.isArray(conflict.theirs.splits)
+                        ? conflict.theirs.splits
+                        : (existingLocal?.splits ?? []);
+                const linkedTransferId =
+                    'linkedTransferId' in conflict.theirs &&
+                    typeof conflict.theirs.linkedTransferId === 'string'
+                        ? conflict.theirs.linkedTransferId
+                        : existingLocal?.linkedTransferId;
                 const tx: ITransaction = {
                     id: conflict.id,
                     accountId: conflict.theirs.accountId,
@@ -535,10 +585,11 @@ export class LedgerStore {
                     memo: conflict.theirs.memo ?? '',
                     totalAmount: conflict.theirs.totalAmount,
                     status: conflict.theirs.status as ITransaction['status'],
-                    splits: [],
+                    splits: theirsSplits,
                     checkNumber: conflict.theirs.checkNumber,
                     importHash: conflict.theirs.importHash ?? '',
-                    createdAt: now as ISODateString,
+                    ...(linkedTransferId ? { linkedTransferId } : {}),
+                    createdAt: (existingLocal?.createdAt ?? now) as ISODateString,
                     updatedAt: now as ISODateString
                 };
                 await this.updateTransaction(tx);
@@ -552,6 +603,7 @@ export class LedgerStore {
         resetDatabase();
         this.transactions.set([]);
         this.accounts.set([]);
+        this.trashedAccounts.set([]);
         this.payees.set([]);
         this.categories.set([]);
         this.schedules.set([]);
@@ -561,8 +613,11 @@ export class LedgerStore {
         this.syncError.set(null);
         this.authError.set(false);
         this.hasLocalFallback.set(false);
+        this.lockStatus.set(null);
         this.mergeCount.set(0);
         this.syncConflicts.set([]);
+        this.userId = null;
+        this.vaultPassphrase.set(null);
     }
 
     // --- Private helpers ---
@@ -570,15 +625,15 @@ export class LedgerStore {
     /**
      * Immediately commits the current SQL.js state to IndexedDB.
      * Called after every mutation as the local write-through step.
-     * Non-fatal: if encryption or IndexedDB fails, we log and continue
-     * (the SQL.js in-memory state is still correct).
+     * Requires both userId and an unlocked v2 vaultPassphrase.
      */
     async commitToLocal(): Promise<void> {
-        if (!this.userId) return; // not yet initialized with auth context
+        const passphrase = this.vaultPassphrase();
+        if (!this.userId || !passphrase) return;
         try {
             const dbExport = exportDatabase();
-            const encrypted = await encryptDatabase(dbExport, this.userId);
-            await saveLocalSnapshot(encrypted);
+            const encrypted = await encryptDatabase(dbExport, passphrase);
+            await saveLocalSnapshot(encrypted, Date.now(), this.userId);
         } catch (err: unknown) {
             console.error('[LedgerStore] commitToLocal failed (non-fatal):', err);
         }

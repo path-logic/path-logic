@@ -324,6 +324,7 @@ export class NewAccountDialogComponent {
                 name: this.accountName().trim(),
                 type: type,
                 institutionName: this.institutionName().trim(),
+                ...(balanceCents !== 0 ? { openingBalance: balanceCents } : {}),
                 clearedBalance: balanceCents,
                 pendingBalance: balanceCents,
                 isActive: true,

@@ -160,11 +160,24 @@ export class DashboardComponent {
     });
 
     /**
-     * Total net position across all transactions.
+     * Sum of opening balances across non-deleted accounts.
+     */
+    private readonly openingBalancesSum = computed((): number => {
+        return this.accounts()
+            .filter((a: IAccount): boolean => !a.deletedAt)
+            .reduce((sum: number, a: IAccount): number => sum + (a.openingBalance ?? 0), 0);
+    });
+
+    /**
+     * Total net position across all non-deleted accounts and transactions.
      */
     readonly netPosition = computed((): number => {
         const txs: Array<ITransaction> = this.transactions();
-        return txs.reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
+        const txSum = txs.reduce(
+            (sum: number, tx: ITransaction): number => sum + tx.totalAmount,
+            0
+        );
+        return this.openingBalancesSum() + txSum;
     });
 
     readonly formattedNetPosition = computed((): string =>
@@ -172,12 +185,17 @@ export class DashboardComponent {
     );
 
     /**
-     * Sum of cleared balances.
+     * Sum of cleared/reconciled balances including account opening balances.
      */
     readonly clearedBalance = computed((): number => {
-        return this.transactions()
-            .filter((tx: ITransaction): boolean => tx.status === TransactionStatus.Cleared)
+        const clearedTxSum = this.transactions()
+            .filter(
+                (tx: ITransaction): boolean =>
+                    tx.status === TransactionStatus.Cleared ||
+                    tx.status === TransactionStatus.Reconciled
+            )
             .reduce((sum: number, tx: ITransaction): number => sum + tx.totalAmount, 0);
+        return this.openingBalancesSum() + clearedTxSum;
     });
 
     readonly formattedClearedBalance = computed((): string =>

@@ -228,4 +228,62 @@ describe('AccountLedgerComponent', () => {
         expect(sidebarContext.hasContext()).toBe(false);
         expect(sidebarContext.customTemplate()).toBeNull();
     });
+
+    it('includes openingBalance in clearedBalance and getAccountBalance so mortgage payments decrease the balance owed', () => {
+        const mortgageAccount: IAccount = {
+            id: 'acc-mort',
+            name: '304 Blackhawk',
+            type: AccountType.Mortgage,
+            institutionName: 'Chase',
+            openingBalance: -32290000 as Cents,
+            clearedBalance: -32196797 as Cents,
+            pendingBalance: -32196797 as Cents,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2026-01-01T00:00:00Z' as ISODateString,
+            updatedAt: '2026-01-01T00:00:00Z' as ISODateString
+        };
+
+        const mortgageTxs: Array<ITransaction> = [
+            {
+                id: 'mtx-1',
+                accountId: 'acc-mort',
+                date: '2026-07-01' as ISODateString,
+                payee: 'Chase Mortgage',
+                payeeId: 'p-m1',
+                memo: 'Principal',
+                totalAmount: 46524 as Cents,
+                status: TransactionStatus.Reconciled,
+                splits: [{ id: 'ms-1', amount: 46524 as Cents, categoryId: null, memo: '' }],
+                checkNumber: null,
+                importHash: 'mh-1',
+                createdAt: '2026-07-01T00:00:00Z' as ISODateString,
+                updatedAt: '2026-07-01T00:00:00Z' as ISODateString
+            },
+            {
+                id: 'mtx-2',
+                accountId: 'acc-mort',
+                date: '2026-08-01' as ISODateString,
+                payee: 'Chase Mortgage',
+                payeeId: 'p-m1',
+                memo: 'Principal',
+                totalAmount: 46679 as Cents,
+                status: TransactionStatus.Cleared,
+                splits: [{ id: 'ms-2', amount: 46679 as Cents, categoryId: null, memo: '' }],
+                checkNumber: null,
+                importHash: 'mh-2',
+                createdAt: '2026-08-01T00:00:00Z' as ISODateString,
+                updatedAt: '2026-08-01T00:00:00Z' as ISODateString
+            }
+        ];
+
+        mockLedgerStore.accounts.set([mortgageAccount]);
+        mockLedgerStore.transactions.set(mortgageTxs);
+        component.activeAccountId.set('acc-mort');
+        fixture.detectChanges();
+
+        // Opening -32290000 + 46524 + 46679 = -32196797 (NOT +93203!)
+        expect(component.clearedBalance()).toBe(-32196797);
+        expect(component.getAccountBalance('acc-mort')).toBe(-32196797);
+    });
 });

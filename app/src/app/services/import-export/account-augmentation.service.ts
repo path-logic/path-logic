@@ -6,6 +6,7 @@ import {
     type Signal,
     type WritableSignal
 } from '@angular/core';
+import { TypeGuards } from '../../core';
 import {
     AccountType,
     QifClearedStatus,
@@ -551,7 +552,10 @@ export class AccountAugmentationService {
 
                 const candidates: Array<IAugmentationCandidateTransaction> = matchingTxs.map(
                     sTx => {
-                        const augmentedAmount: Cents = -sTx.totalAmount;
+                        const augmentedAmount: Cents = this.computeAugmentedCounterAmount(
+                            sTx,
+                            destAcct
+                        );
                         const actionLabel =
                             destAcct.type === AccountType.Mortgage ||
                             destAcct.type === AccountType.AutoLoan ||
@@ -1510,16 +1514,67 @@ export class AccountAugmentationService {
         return false;
     }
 
+    private computeAugmentedCounterAmount(sourceTx: ITransaction, destAcct: IAccount): Cents {
+        if (!TypeGuards.isLoanAccount(destAcct.type)) {
+            return -sourceTx.totalAmount;
+        }
+
+        const nonPrincipalPattern =
+            /\b(interest|escrow|insur|insurance|tax|taxes|hoa|pmi|fee|late)\b/i;
+
+        if (sourceTx.splits && sourceTx.splits.length > 1) {
+            const explicitPrincipalSplits = sourceTx.splits.filter(s => {
+                const combined = `${s.categoryId ?? ''} ${s.memo ?? ''}`;
+                if (nonPrincipalPattern.test(combined)) {
+                    return false;
+                }
+                return (
+                    /\bprincipal\b/i.test(combined) ||
+                    this.matchesAccountIdentity(
+                        (s.memo ?? '').toLowerCase(),
+                        destAcct.name,
+                        destAcct.abbreviation ?? null
+                    )
+                );
+            });
+
+            const candidateSplits =
+                explicitPrincipalSplits.length > 0
+                    ? explicitPrincipalSplits
+                    : sourceTx.splits.filter(
+                          s => !nonPrincipalPattern.test(`${s.categoryId ?? ''} ${s.memo ?? ''}`)
+                      );
+
+            if (candidateSplits.length > 0 && candidateSplits.length < sourceTx.splits.length) {
+                const principalAbs = candidateSplits.reduce(
+                    (sum, s) => sum + Math.abs(s.amount),
+                    0
+                );
+                if (principalAbs > 0) {
+                    return sourceTx.totalAmount < 0 ? principalAbs : -principalAbs;
+                }
+            }
+        }
+
+        const totalAbs = Math.abs(sourceTx.totalAmount);
+        return sourceTx.totalAmount < 0 ? totalAbs : -totalAbs;
+    }
+
     private hasMatchingMnyCounterTransaction(
         sourceTx: IMnyTransaction,
         destTxs: Array<IMnyTransaction>
     ): boolean {
         const absAmount = Math.abs(sourceTx.amount);
         for (const dTx of destTxs) {
-            if (Math.abs(dTx.amount) === absAmount) {
-                if (Math.abs(this.diffDays(sourceTx.date, dTx.date)) <= DATE_MATCH_WINDOW_DAYS) {
-                    return true;
-                }
+            if (Math.abs(this.diffDays(sourceTx.date, dTx.date)) > DATE_MATCH_WINDOW_DAYS) {
+                continue;
+            }
+            const destAbs = Math.abs(dTx.amount);
+            if (
+                destAbs === absAmount ||
+                (sourceTx.splits ?? []).some(s => Math.abs(s.amount) === destAbs)
+            ) {
+                return true;
             }
         }
         return false;
@@ -1531,10 +1586,16 @@ export class AccountAugmentationService {
     ): boolean {
         const absAmount = Math.abs(sourceTx.totalAmount);
         for (const dTx of destTxs) {
+            if (dTx.linkedTransferId === sourceTx.id) {
+                return true;
+            }
+            if (Math.abs(this.diffDays(sourceTx.date, dTx.date)) > DATE_MATCH_WINDOW_DAYS) {
+                continue;
+            }
+            const destAbs = Math.abs(dTx.totalAmount);
             if (
-                dTx.linkedTransferId === sourceTx.id ||
-                (Math.abs(dTx.totalAmount) === absAmount &&
-                    Math.abs(this.diffDays(sourceTx.date, dTx.date)) <= DATE_MATCH_WINDOW_DAYS)
+                destAbs === absAmount ||
+                (sourceTx.splits ?? []).some(s => Math.abs(s.amount) === destAbs)
             ) {
                 return true;
             }

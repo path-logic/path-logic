@@ -58,44 +58,79 @@
                 </button>
             </div>
 
-            <!-- Expense / Income Segmented Control -->
+            <!-- Expense / Income (or Loan Payment / Principal) Segmented Control -->
             <div
                 role="group"
                 aria-label="Transaction Type"
                 class="grid grid-cols-2 p-1 rounded-2xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 gap-1"
             >
-                <button
-                    type="button"
-                    (click)="isExpense.set(true)"
-                    [attr.aria-pressed]="isExpense()"
-                    class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    [class.bg-surface-0]="isExpense()"
-                    [class.dark:bg-surface-900]="isExpense()"
-                    [class.text-red-600]="isExpense()"
-                    [class.dark:text-red-400]="isExpense()"
-                    [class.shadow-xs]="isExpense()"
-                    [class.text-surface-600]="!isExpense()"
-                    [class.dark:text-surface-400]="!isExpense()"
-                >
-                    <i class="pi pi-arrow-down-left text-xs"></i>
-                    Expense
-                </button>
-                <button
-                    type="button"
-                    (click)="isExpense.set(false)"
-                    [attr.aria-pressed]="!isExpense()"
-                    class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    [class.bg-surface-0]="!isExpense()"
-                    [class.dark:bg-surface-900]="!isExpense()"
-                    [class.text-emerald-700]="!isExpense()"
-                    [class.dark:text-emerald-400]="!isExpense()"
-                    [class.shadow-xs]="!isExpense()"
-                    [class.text-surface-600]="isExpense()"
-                    [class.dark:text-surface-400]="isExpense()"
-                >
-                    <i class="pi pi-arrow-up-right text-xs"></i>
-                    Income
-                </button>
+                @if (isLoanAccount()) {
+                    <button
+                        type="button"
+                        (click)="isExpense.set(false)"
+                        [attr.aria-pressed]="!isExpense()"
+                        class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        [class.bg-surface-0]="!isExpense()"
+                        [class.dark:bg-surface-900]="!isExpense()"
+                        [class.text-emerald-700]="!isExpense()"
+                        [class.dark:text-emerald-400]="!isExpense()"
+                        [class.shadow-xs]="!isExpense()"
+                        [class.text-surface-600]="isExpense()"
+                        [class.dark:text-surface-400]="isExpense()"
+                    >
+                        <i class="pi pi-arrow-down-left text-xs"></i>
+                        Payment
+                    </button>
+                    <button
+                        type="button"
+                        (click)="isExpense.set(true)"
+                        [attr.aria-pressed]="isExpense()"
+                        class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        [class.bg-surface-0]="isExpense()"
+                        [class.dark:bg-surface-900]="isExpense()"
+                        [class.text-red-600]="isExpense()"
+                        [class.dark:text-red-400]="isExpense()"
+                        [class.shadow-xs]="isExpense()"
+                        [class.text-surface-600]="!isExpense()"
+                        [class.dark:text-surface-400]="!isExpense()"
+                    >
+                        <i class="pi pi-arrow-up-right text-xs"></i>
+                        Principal / Fee
+                    </button>
+                } @else {
+                    <button
+                        type="button"
+                        (click)="isExpense.set(true)"
+                        [attr.aria-pressed]="isExpense()"
+                        class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        [class.bg-surface-0]="isExpense()"
+                        [class.dark:bg-surface-900]="isExpense()"
+                        [class.text-red-600]="isExpense()"
+                        [class.dark:text-red-400]="isExpense()"
+                        [class.shadow-xs]="isExpense()"
+                        [class.text-surface-600]="!isExpense()"
+                        [class.dark:text-surface-400]="!isExpense()"
+                    >
+                        <i class="pi pi-arrow-down-left text-xs"></i>
+                        Expense
+                    </button>
+                    <button
+                        type="button"
+                        (click)="isExpense.set(false)"
+                        [attr.aria-pressed]="!isExpense()"
+                        class="py-2.5 sm:py-2 px-4 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        [class.bg-surface-0]="!isExpense()"
+                        [class.dark:bg-surface-900]="!isExpense()"
+                        [class.text-emerald-700]="!isExpense()"
+                        [class.dark:text-emerald-400]="!isExpense()"
+                        [class.shadow-xs]="!isExpense()"
+                        [class.text-surface-600]="isExpense()"
+                        [class.dark:text-surface-400]="isExpense()"
+                    >
+                        <i class="pi pi-arrow-up-right text-xs"></i>
+                        Income
+                    </button>
+                }
             </div>
 
             <!-- Feedback Alerts with Live Regions for A11y -->

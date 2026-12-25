@@ -291,4 +291,39 @@ describe('AccountSparklineCardComponent', () => {
         ).toBeTruthy();
         expect(component.effectiveTrendBadge()).toBeNull();
     });
+
+    it('formats Mortgage accounts as positive Principal Balance and decreases displayed balance after payments', () => {
+        const mortgageBefore: IAccount = {
+            id: 'acc-mort',
+            name: '304 Blackhawk',
+            institutionName: 'Chase Home Lending',
+            type: AccountType.Mortgage,
+            openingBalance: -32290000,
+            clearedBalance: -24501552,
+            pendingBalance: -24501552,
+            isActive: true,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-11-10',
+            deletedAt: null
+        };
+
+        fixture.componentRef.setInput('account', mortgageBefore);
+        fixture.componentRef.setInput('isFullWidth', false);
+        fixture.detectChanges();
+
+        expect(component.formattedBalance()).toBe('$245,015.52');
+        expect(component.isNegative()).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain('Principal Balance');
+
+        // After a +$649.20 (+64920 cents) payment, remaining principal drops to $244,366.32
+        const mortgageAfter: IAccount = {
+            ...mortgageBefore,
+            clearedBalance: -24436632,
+            pendingBalance: -24436632
+        };
+        fixture.componentRef.setInput('account', mortgageAfter);
+        fixture.detectChanges();
+
+        expect(component.formattedBalance()).toBe('$244,366.32');
+    });
 });

@@ -80,14 +80,14 @@ export class AccountSparklineCardComponent {
     });
 
     readonly formattedBalance = computed((): string => {
-        if (this.isCredit()) {
+        if (this.isCredit() || (this.isInstallmentLoan() && this.account().pendingBalance <= 0)) {
             return Money.formatCurrency(Math.abs(this.account().pendingBalance));
         }
         return Money.formatCurrency(this.account().pendingBalance);
     });
 
     readonly formattedClearedBalance = computed((): string => {
-        if (this.isCredit()) {
+        if (this.isCredit() || (this.isInstallmentLoan() && this.account().clearedBalance <= 0)) {
             return Money.formatCurrency(Math.abs(this.account().clearedBalance));
         }
         return Money.formatCurrency(this.account().clearedBalance);
@@ -121,6 +121,9 @@ export class AccountSparklineCardComponent {
     });
 
     readonly isNegative = computed((): boolean => {
+        if (this.isInstallmentLoan()) {
+            return false;
+        }
         if (this.isCredit()) {
             return Math.abs(this.account().pendingBalance) > 0;
         }
@@ -350,7 +353,11 @@ export class AccountSparklineCardComponent {
 
         const datasets: Array<Record<string, unknown>> = [
             {
-                label: this.isCredit() ? 'Balance Due' : 'Closing Balance',
+                label: this.isCredit()
+                    ? 'Balance Due'
+                    : this.isInstallmentLoan()
+                      ? 'Principal Balance'
+                      : 'Closing Balance',
                 data: historyData,
                 stepped: 'before',
                 fill: true,

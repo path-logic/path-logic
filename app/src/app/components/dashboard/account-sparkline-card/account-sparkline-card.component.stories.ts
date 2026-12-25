@@ -156,6 +156,58 @@ const zeroTelemetry = telemetryBuilder.buildAccountTelemetry(mockZeroLoan, [], [
     referenceDate: '2026-11-10'
 });
 
+const mockMortgage: IAccount = {
+    id: 'acc-mort',
+    name: '304 Blackhawk',
+    institutionName: 'Chase Home Lending',
+    type: AccountType.Mortgage,
+    openingBalance: -32290000,
+    clearedBalance: -24501552,
+    pendingBalance: -24501552,
+    isActive: true,
+    createdAt: '2026-01-01',
+    updatedAt: '2026-11-10',
+    deletedAt: null
+};
+
+const mortgageTelemetry = telemetryBuilder.buildAccountTelemetry(
+    mockMortgage,
+    [
+        {
+            id: 'tx-m1',
+            accountId: 'acc-mort',
+            payeeId: 'p-chase',
+            date: '2026-09-01',
+            payee: 'Chase Home Lending',
+            memo: 'Principal Payment',
+            totalAmount: 64680,
+            status: TransactionStatus.Reconciled,
+            splits: [],
+            checkNumber: null,
+            importHash: 'hm1',
+            createdAt: '2026-09-01',
+            updatedAt: '2026-09-01'
+        },
+        {
+            id: 'tx-m2',
+            accountId: 'acc-mort',
+            payeeId: 'p-chase',
+            date: '2026-10-01',
+            payee: 'Chase Home Lending',
+            memo: 'Principal Payment',
+            totalAmount: 64920,
+            status: TransactionStatus.Reconciled,
+            splits: [],
+            checkNumber: null,
+            importHash: 'hm2',
+            createdAt: '2026-10-01',
+            updatedAt: '2026-10-01'
+        }
+    ],
+    [],
+    { referenceDate: '2026-11-10' }
+);
+
 const meta: Meta<AccountSparklineCardComponent> = {
     title: 'Dashboard/AccountSparklineCard',
     component: AccountSparklineCardComponent,
@@ -249,5 +301,18 @@ export const PrimaryStarred: Story = {
         account: mockSavings,
         trendPercent: '+3.5%',
         isPrimary: true
+    }
+};
+
+export const MortgageAmortization: Story = {
+    args: {
+        account: mockMortgage,
+        telemetry: mortgageTelemetry
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(canvas.getByText('304 Blackhawk')).toBeInTheDocument();
+        await expect(canvas.getByText('Principal Balance')).toBeInTheDocument();
+        await expect(canvas.getByText('$245,015.52')).toBeInTheDocument();
     }
 };

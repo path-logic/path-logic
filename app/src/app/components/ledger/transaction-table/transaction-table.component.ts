@@ -15,8 +15,8 @@ import {
     viewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { ITransaction } from '@core';
-import { KnownCategory, Money, TransactionStatus } from '@core';
+import type { AccountType, ITransaction } from '@core';
+import { KnownCategory, Money, TransactionStatus, TypeGuards } from '@core';
 import type { ColumnDef, ColumnFiltersState, SortingState } from '@tanstack/angular-table';
 import {
     createAngularTable,
@@ -52,8 +52,15 @@ export class TransactionTableComponent {
 
     // Inputs
     readonly data = input.required<Array<ITransaction>>();
+    readonly openingBalance = input<number>(0);
+    readonly accountType = input<AccountType | string | null>(null);
     readonly isLoading = input<boolean>(false);
     readonly className = input<string>('');
+
+    readonly isLoanAccount = computed<boolean>(() => {
+        const type = this.accountType();
+        return Boolean(type && TypeGuards.isLoanAccount(type as AccountType));
+    });
 
     // Outputs
     readonly editClicked = output<ITransaction>();
@@ -155,8 +162,8 @@ export class TransactionTableComponent {
             return aPriority - bPriority;
         });
 
-        // 2. Calculate running balance
-        let balance = 0;
+        // 2. Calculate running balance starting from the account's opening balance
+        let balance = this.openingBalance();
         return sorted.map(tx => {
             balance += tx.totalAmount;
             return { ...tx, runningBalance: balance };
@@ -265,6 +272,13 @@ export class TransactionTableComponent {
 
     formatCurrency(amount: number): string {
         return Money.formatCurrency(amount);
+    }
+
+    formatRunningBalance(cents: number): string {
+        if (this.isLoanAccount() && cents <= 0) {
+            return Money.formatCurrency(Math.abs(cents));
+        }
+        return Money.formatCurrency(cents);
     }
 
     getCategoryClass(_category: string): string {

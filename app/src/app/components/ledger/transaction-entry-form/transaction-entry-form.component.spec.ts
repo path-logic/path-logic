@@ -494,4 +494,59 @@ describe('TransactionEntryFormComponent', () => {
         );
         expect(component.editingTransaction()).toBeNull();
     });
+
+    it('defaults Mortgage accounts to Payment mode (+amount) so mortgage payments decrease debt, and transfers flow into the mortgage', async () => {
+        const mortgageAcct: IAccount = {
+            id: 'acc-mort',
+            name: '304 Blackhawk',
+            institutionName: 'Chase',
+            type: AccountType.Mortgage,
+            openingBalance: -32290000,
+            clearedBalance: -32290000,
+            pendingBalance: -32290000,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2024-01-01T00:00:00Z' as ISODateString,
+            updatedAt: '2024-01-01T00:00:00Z' as ISODateString
+        };
+        mockLedgerStore.accounts.set([...mockAccounts, mortgageAcct]);
+        fixture.componentRef.setInput('accountId', 'acc-mort');
+        fixture.detectChanges();
+
+        expect(component.isLoanAccount()).toBe(true);
+        // Default mode on a loan account must record a positive principal reduction (+amount)
+        expect(component.mode()).toBe('deposit');
+
+        component.selectedPayee.set('Chase Home Lending');
+        component.entryAmount.set(64920);
+        component.entryMemo.set('Monthly principal payment');
+        await component.submit();
+
+        expect(mockLedgerStore.applyReconciliationBatch).toHaveBeenCalledWith(
+            [],
+            [
+                expect.objectContaining({
+                    accountId: 'acc-mort',
+                    payee: 'Chase Home Lending',
+                    totalAmount: 64920
+                })
+            ],
+            []
+        );
+
+        // When recording a Transfer while viewing a Mortgage ledger, funds come FROM the bank account TO the mortgage
+        component.mode.set('transfer');
+        component.transferToAccountId.set('acc-1');
+        component.entryAmount.set(64920);
+        component.entryMemo.set('Payment from Checking');
+        await component.submit();
+
+        expect(mockLedgerStore.recordTransfer).toHaveBeenCalledWith(
+            'acc-1',
+            'acc-mort',
+            64920,
+            component.entryDate(),
+            'Payment from Checking'
+        );
+    });
 });

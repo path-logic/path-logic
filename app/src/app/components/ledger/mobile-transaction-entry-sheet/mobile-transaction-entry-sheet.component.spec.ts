@@ -198,4 +198,45 @@ describe('MobileTransactionEntrySheetComponent', () => {
         expect(component.visible()).toBe(false);
         expect(component.amountString()).toBe('0.00');
     });
+
+    it('defaults Mortgage accounts to Payment mode (+amount) so mobile payments decrease loan balance', async () => {
+        const mortgageAccount: IAccount = {
+            id: 'acc-mort',
+            name: '304 Blackhawk',
+            type: AccountType.Mortgage,
+            institutionName: 'Chase',
+            openingBalance: -25000000 as Cents,
+            clearedBalance: -25000000 as Cents,
+            pendingBalance: -25000000 as Cents,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z'
+        };
+
+        mockLedgerStore.accounts.set([mockAccount, mortgageAccount]);
+        fixture.componentRef.setInput('accountId', 'acc-mort');
+        fixture.detectChanges();
+
+        expect(component.isLoanAccount()).toBe(true);
+        expect(component.mode()).toBe('deposit');
+
+        component.onKeypadPress('5');
+        component.onKeypadPress('0');
+        component.onKeypadPress('0');
+        component.onPayeeSelected(mockPayee);
+
+        await component.save();
+
+        expect(mockLedgerStore.applyReconciliationBatch).toHaveBeenCalledWith(
+            [],
+            [
+                expect.objectContaining({
+                    accountId: 'acc-mort',
+                    totalAmount: 50000
+                })
+            ],
+            []
+        );
+    });
 });

@@ -1,7 +1,12 @@
 import type { WritableSignal } from '@angular/core';
 import { inject, Injectable, signal } from '@angular/core';
 
-import { decryptDatabase, encryptDatabase } from '../../lib/crypto/encryption';
+import {
+    decryptDatabase,
+    encryptDatabase,
+    VaultCryptoError,
+    VaultCryptoErrorCode
+} from '../../lib/crypto/encryption';
 import { GDriveAuthError } from '../../lib/storage/errors';
 import {
     acquireLock,
@@ -86,10 +91,11 @@ export class SyncService {
         this.ledgerStore.isLoading.set(true);
 
         try {
-            const snapshot = await loadLocalSnapshot();
+            const snapshot = await loadLocalSnapshot(userId);
 
             if (snapshot) {
-                const decrypted = await decryptDatabase(snapshot.encryptedData, userId);
+                const passphrase = this.requirePassphrase();
+                const decrypted = await decryptDatabase(snapshot.encryptedData, passphrase);
                 await this.ledgerStore.loadFromEncryptedData(decrypted);
                 this.ledgerStore.hasLocalFallback.set(true);
                 console.info(
@@ -156,7 +162,7 @@ export class SyncService {
             }
 
             // Drive file exists — compare timestamps against the last successful Drive sync time on this device
-            const lastSyncTime = getLastDriveSyncTime();
+            const lastSyncTime = getLastDriveSyncTime(userId);
             const driveModifiedMs = new Date(driveFile.modifiedTime ?? 0).getTime();
 
             if (driveModifiedMs > lastSyncTime) {
@@ -239,7 +245,10 @@ export class SyncService {
                 const driveFile: IDriveFile | null = await findDatabaseFile(accessToken);
                 if (driveFile) {
                     const remoteEncrypted = await downloadDatabase(accessToken, driveFile.id);
-                    const remoteDecrypted = await decryptDatabase(remoteEncrypted, userId);
+                    const remoteDecrypted = await decryptDatabase(
+                        remoteEncrypted,
+                        this.requirePassphrase()
+                    );
 
                     const localDb = getDb();
                     if (localDb) {
@@ -248,7 +257,7 @@ export class SyncService {
                         // SQL is the Database class itself — instantiate directly
                         const remoteDb = new SQL(remoteDecrypted);
                         try {
-                            const lastSyncTime = getLastDriveSyncTime();
+                            const lastSyncTime = getLastDriveSyncTime(userId);
                             const mergeResult: IMergeResult =
                                 await SQLiteMergeEngine.mergeRemoteIntoLocal(
                                     remoteDb,
@@ -345,16 +354,17 @@ export class SyncService {
         this.ledgerStore.syncStatus.set('downloading');
 
         const encryptedData = await downloadDatabase(accessToken, driveFile.id);
-        const decryptedData = await decryptDatabase(encryptedData, userId);
+        const decryptedData = await decryptDatabase(encryptedData, this.requirePassphrase());
 
         if (!this.ledgerStore.isInitialized()) {
             // New device — load Drive data directly (no merge needed)
             await this.ledgerStore.loadFromEncryptedData(decryptedData);
-            await saveLocalSnapshot(encryptedData, Date.now());
+            const now = Date.now();
+            await saveLocalSnapshot(encryptedData, now, userId);
             this.ledgerStore.hasLocalFallback.set(true);
             this.ledgerStore.syncStatus.set('synced');
             this.ledgerStore.isDirty.set(false);
-            saveLastDriveSyncTime(Date.now());
+            saveLastDriveSyncTime(now, userId);
             this.posthogService.posthog.capture('data_loaded_from_drive', {
                 source: 'drive',
                 is_returning_user: true
@@ -371,7 +381,7 @@ export class SyncService {
             // SQL is the Database class itself — instantiate directly
             const remoteDb = new SQL(decryptedData);
             try {
-                const lastSyncTime = getLastDriveSyncTime();
+                const lastSyncTime = getLastDriveSyncTime(userId);
                 const mergeResult: IMergeResult = await SQLiteMergeEngine.mergeRemoteIntoLocal(
                     remoteDb,
                     localDb,
@@ -404,22 +414,33 @@ export class SyncService {
     ): Promise<void> {
         this.ledgerStore.syncStatus.set('uploading');
         const dbExport = this.ledgerStore.exportForSync();
-        const encrypted = await encryptDatabase(dbExport, userId);
+        const encrypted = await encryptDatabase(dbExport, this.requirePassphrase());
         await uploadDatabase(accessToken, encrypted, driveFileId ?? undefined);
         const now = Date.now();
-        await saveLocalSnapshot(encrypted, now);
-        saveLastDriveSyncTime(now);
+        await saveLocalSnapshot(encrypted, now, userId);
+        saveLastDriveSyncTime(now, userId);
         this.ledgerStore.hasLocalFallback.set(true);
         this.ledgerStore.syncStatus.set('synced');
         this.ledgerStore.isDirty.set(false);
         this.ledgerStore.syncError.set(null);
     }
 
+    private requirePassphrase(): string {
+        const passphrase = this.ledgerStore.vaultPassphrase();
+        if (!passphrase) {
+            throw new VaultCryptoError(
+                VaultCryptoErrorCode.MissingPassphrase,
+                'Vault is locked. Enter your passphrase to decrypt or sync your ledger.'
+            );
+        }
+        return passphrase;
+    }
+
     private getClientId(): string {
-        let clientId = localStorage.getItem('path-logic-client-id');
+        let clientId = localStorage.getItem('path_logic_client_id');
         if (!clientId) {
             clientId = `client-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-            localStorage.setItem('path-logic-client-id', clientId);
+            localStorage.setItem('path_logic_client_id', clientId);
         }
         return clientId;
     }

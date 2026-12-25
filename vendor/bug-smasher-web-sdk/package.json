@@ -1,0 +1,15 @@
+{
+  "name": "@bug-smasher/web-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./bug-smasher-web-sdk.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./bug-smasher-web-sdk.mjs",
+      "default": "./bug-smasher-web-sdk.mjs"
+    }
+  }
+}

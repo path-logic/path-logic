@@ -161,7 +161,13 @@
                     <span
                         class="text-[10px] font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400 block"
                     >
-                        {{ isCredit() ? 'Total Balance Due' : 'Current Working Balance' }}
+                        {{
+                            isCredit()
+                                ? 'Total Balance Due'
+                                : isInstallmentLoan()
+                                  ? 'Principal Balance'
+                                  : 'Current Working Balance'
+                        }}
                     </span>
                     <div
                         class="font-black tracking-tight font-mono text-3xl sm:text-4xl tabular-nums"
@@ -441,7 +447,13 @@
                 <span
                     class="text-[10px] font-bold uppercase tracking-wider text-surface-500 block mb-0.5"
                 >
-                    {{ isCredit() ? 'Balance Due' : 'Current Balance' }}
+                    {{
+                        isCredit()
+                            ? 'Balance Due'
+                            : isInstallmentLoan()
+                              ? 'Principal Balance'
+                              : 'Current Balance'
+                    }}
                 </span>
                 <span
                     class="font-black tracking-tight font-mono text-3xl tabular-nums block"

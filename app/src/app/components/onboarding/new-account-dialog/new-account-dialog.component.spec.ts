@@ -352,6 +352,7 @@ describe('NewAccountDialogComponent', () => {
 
             const created: IAccount = accountCreatedSpy.mock.calls[0]![0];
             expect(created.type).toBe(AccountType.Credit);
+            expect(created.openingBalance).toBe(-45025);
             expect(created.clearedBalance).toBe(-45025);
             expect(created.pendingBalance).toBe(-45025);
         });

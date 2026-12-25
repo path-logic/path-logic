@@ -8,14 +8,22 @@ import {
     input,
     model,
     output,
-    signal
+    signal,
+    untracked
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { DialogModule } from 'primeng/dialog';
-import type { ICategory, IPayee, ISODateString, ISplit, ITransaction } from '../../../core';
-import { Money, TransactionStatus, type Cents } from '../../../core';
+import type {
+    IAccount,
+    ICategory,
+    IPayee,
+    ISODateString,
+    ISplit,
+    ITransaction
+} from '../../../core';
+import { Money, TransactionStatus, TypeGuards, type Cents } from '../../../core';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PayeeAutocompleteComponent } from '../../payees/payee-autocomplete/payee-autocomplete.component';
 import { SplitEntryDialogComponent } from '../split-entry-dialog/split-entry-dialog.component';
@@ -71,6 +79,15 @@ export class MobileTransactionEntrySheetComponent {
     // Filtered categories for autocomplete
     readonly filteredCategories = signal<Array<ICategory>>([]);
 
+    readonly activeAccount = computed<IAccount | null>(() => {
+        return this.accounts().find(a => a.id === this.accountId()) ?? null;
+    });
+
+    readonly isLoanAccount = computed<boolean>(() => {
+        const acc = this.activeAccount();
+        return Boolean(acc && TypeGuards.isLoanAccount(acc.type));
+    });
+
     readonly currentTransaction = computed<ITransaction | null>(() => {
         const tx = this.transaction;
         if (typeof tx === 'function') {
@@ -93,6 +110,17 @@ export class MobileTransactionEntrySheetComponent {
     });
 
     constructor() {
+        let lastSyncedAccountId: string | null = null;
+        effect(() => {
+            const acc = this.activeAccount();
+            if (acc && acc.id !== lastSyncedAccountId) {
+                lastSyncedAccountId = acc.id;
+                if (!untracked(() => this.currentTransaction())) {
+                    this.mode.set(TypeGuards.isLoanAccount(acc.type) ? 'deposit' : 'expense');
+                }
+            }
+        });
+
         // Synchronize when an existing transaction is passed for editing
         effect(() => {
             const tx = this.currentTransaction();
@@ -227,11 +255,66 @@ export class MobileTransactionEntrySheetComponent {
         if (!this.isFormValid()) return;
 
         const cents = this.amountCents();
-        const multiplier = this.mode() === 'expense' ? -1 : 1;
-        const totalAmount = (cents * multiplier) as Cents;
-
         const existing = this.currentTransaction();
         const now = new Date().toISOString() as ISODateString;
+        const effectiveDate = (this.entryDate() || now.split('T')[0]) as ISODateString;
+
+        if (this.mode() === 'transfer' && !existing) {
+            const storeWithTransfer = this.ledgerStore as {
+                recordTransfer?: (
+                    fromAccountId: string,
+                    toAccountId: string,
+                    amount: Cents,
+                    date: ISODateString,
+                    memo: string
+                ) => Promise<void>;
+            };
+            const fromAccountId = this.isLoanAccount()
+                ? this.transferToAccountId()
+                : this.accountId();
+            const toAccountId = this.isLoanAccount()
+                ? this.accountId()
+                : this.transferToAccountId();
+
+            if (typeof storeWithTransfer.recordTransfer === 'function') {
+                await storeWithTransfer.recordTransfer(
+                    fromAccountId,
+                    toAccountId,
+                    cents as Cents,
+                    effectiveDate,
+                    this.entryMemo() || ''
+                );
+                const syntheticTx: ITransaction = {
+                    id: `tx-${Date.now()}`,
+                    accountId: this.accountId(),
+                    date: effectiveDate,
+                    payee: 'Transfer',
+                    payeeId: 'payee-transfer',
+                    memo: this.entryMemo() || '',
+                    totalAmount: (this.isLoanAccount() ? cents : -cents) as Cents,
+                    status: TransactionStatus.Cleared,
+                    splits: [],
+                    checkNumber: null,
+                    importHash: `manual-transfer-${Date.now()}`,
+                    createdAt: now,
+                    updatedAt: now
+                };
+                this.saved.emit(syntheticTx);
+                this.close();
+                return;
+            }
+        }
+
+        const multiplier =
+            this.mode() === 'transfer'
+                ? this.isLoanAccount()
+                    ? 1
+                    : -1
+                : this.mode() === 'expense'
+                  ? -1
+                  : 1;
+        const totalAmount = (cents * multiplier) as Cents;
+
         const newTxId = existing ? existing.id : `tx-${Date.now()}`;
 
         const splits: Array<ISplit> =
@@ -296,6 +379,7 @@ export class MobileTransactionEntrySheetComponent {
     }
 
     private reset(): void {
+        this.mode.set(this.isLoanAccount() ? 'deposit' : 'expense');
         this.amountString.set('0.00');
         this.selectedPayee.set(null);
         this.selectedCategory.set(null);

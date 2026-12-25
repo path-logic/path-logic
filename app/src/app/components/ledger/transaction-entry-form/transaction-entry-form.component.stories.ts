@@ -48,6 +48,19 @@ const mockAccounts: Array<IAccount> = [
         deletedAt: null,
         createdAt: '2024-01-01T00:00:00Z' as ISODateString,
         updatedAt: '2024-01-01T00:00:00Z' as ISODateString
+    },
+    {
+        id: 'acc-mort',
+        name: '304 Blackhawk Mortgage',
+        institutionName: 'Chase Home Lending',
+        type: AccountType.Mortgage,
+        openingBalance: -32290000,
+        clearedBalance: -24501552,
+        pendingBalance: -24501552,
+        isActive: true,
+        deletedAt: null,
+        createdAt: '2024-01-01T00:00:00Z' as ISODateString,
+        updatedAt: '2024-01-01T00:00:00Z' as ISODateString
     }
 ];
 
@@ -180,5 +193,17 @@ export const TransferMode: Story = {
         const transferBtn = canvas.getByRole('button', { name: /^Transfer$/i });
         await userEvent.click(transferBtn);
         await expect(canvas.getByLabelText(/Transfer To/i)).toBeInTheDocument();
+    }
+};
+
+export const MortgagePaymentMode: Story = {
+    args: {
+        accountId: 'acc-mort'
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(canvas.getByRole('button', { name: /^Payment$/i })).toBeInTheDocument();
+        await expect(canvas.getByRole('button', { name: /Principal \/ Fee/i })).toBeInTheDocument();
+        await expect(canvas.getByText(/Pay To/i)).toBeInTheDocument();
     }
 };

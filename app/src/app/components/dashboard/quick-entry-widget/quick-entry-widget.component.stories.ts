@@ -22,6 +22,14 @@ const mockLedgerStore = {
             type: 'savings',
             balance: 4532110,
             isActive: true
+        },
+        {
+            id: 'acc-mort',
+            name: '304 Blackhawk',
+            institutionName: 'Chase Home Lending',
+            type: 'mortgage',
+            balance: -24501552,
+            isActive: true
         }
     ]),
     payees: signal([
@@ -75,4 +83,17 @@ export const DarkMode: Story = {
             </div>
         `
     })
+};
+
+export const MortgagePayment: Story = {
+    args: {
+        preselectedAccountId: 'acc-mort'
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await expect(canvas.getByText('304 Blackhawk')).toBeInTheDocument();
+        const paymentBtn = canvas.getByRole('button', { name: /^Payment$/i });
+        await expect(paymentBtn).toHaveAttribute('aria-pressed', 'true');
+        await expect(canvas.getByRole('button', { name: /Principal \/ Fee/i })).toBeInTheDocument();
+    }
 };

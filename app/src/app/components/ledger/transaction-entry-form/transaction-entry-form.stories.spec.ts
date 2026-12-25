@@ -7,7 +7,12 @@ import { AccountType, TransactionStatus } from '@core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { TransactionEntryFormComponent } from './transaction-entry-form.component';
-import { Default, DepositMode, TransferMode } from './transaction-entry-form.component.stories';
+import {
+    Default,
+    DepositMode,
+    MortgagePaymentMode,
+    TransferMode
+} from './transaction-entry-form.component.stories';
 
 const mockApplyBatch = vi.fn();
 const mockRecordTransfer = vi.fn();
@@ -55,6 +60,19 @@ describe('TransactionEntryFormComponent (Storybook Stories)', () => {
             type: AccountType.Savings,
             clearedBalance: 1250000,
             pendingBalance: 1250000,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2024-01-01T00:00:00Z' as ISODateString,
+            updatedAt: '2024-01-01T00:00:00Z' as ISODateString
+        },
+        {
+            id: 'acc-mort',
+            name: '304 Blackhawk Mortgage',
+            institutionName: 'Chase Home Lending',
+            type: AccountType.Mortgage,
+            openingBalance: -32290000,
+            clearedBalance: -24501552,
+            pendingBalance: -24501552,
             isActive: true,
             deletedAt: null,
             createdAt: '2024-01-01T00:00:00Z' as ISODateString,
@@ -165,5 +183,17 @@ describe('TransactionEntryFormComponent (Storybook Stories)', () => {
         } as any);
 
         expect(fixture.nativeElement.textContent).toContain('Transfer To');
+    });
+
+    it('executes MortgagePaymentMode story interaction test', async () => {
+        fixture.componentRef.setInput('accountId', 'acc-mort');
+        fixture.detectChanges();
+
+        await MortgagePaymentMode.play?.({
+            canvasElement: fixture.nativeElement,
+            step: async (_title: string, fn: () => Promise<void>) => await fn()
+        } as any);
+
+        expect(fixture.nativeElement.textContent).toContain('Payment');
     });
 });

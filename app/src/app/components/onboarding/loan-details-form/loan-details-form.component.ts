@@ -255,6 +255,7 @@ export class LoanDetailsFormComponent implements OnInit {
                 name: vals.accountName.trim(),
                 type: this.type(),
                 institutionName: vals.institutionName.trim(),
+                openingBalance: curBalanceCents,
                 clearedBalance: curBalanceCents,
                 pendingBalance: curBalanceCents,
                 isActive: true,

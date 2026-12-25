@@ -194,6 +194,24 @@ const SCHEMA_DDL = `
         FOREIGN KEY (scheduleId) REFERENCES recurring_schedules(id) ON DELETE CASCADE,
         FOREIGN KEY (categoryId) REFERENCES categories(id)
     );
+
+    CREATE TABLE IF NOT EXISTS transfers (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        fromAccountId TEXT NOT NULL,
+        toAccountId TEXT NOT NULL,
+        fromTransactionId TEXT NOT NULL,
+        toTransactionId TEXT NOT NULL,
+        fromAccountNameSnapshot TEXT NOT NULL,
+        toAccountNameSnapshot TEXT NOT NULL,
+        memo TEXT,
+        isDeleted INTEGER NOT NULL DEFAULT 0,
+        deletedAt TEXT,
+        clientId TEXT,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+    );
 `;
 
 // ============================================================================
@@ -211,7 +229,11 @@ export const SQL_QUERIES = {
     `,
 
     SELECT_ALL_TRANSACTIONS: `
-        SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY date DESC
+        SELECT id, accountId, payeeId, date, payee, memo, totalAmount,
+               status, checkNumber, importHash, linkedTransferId, createdAt, updatedAt
+        FROM transactions
+        WHERE isDeleted = 0
+        ORDER BY date DESC
     `,
 
     UPDATE_TRANSACTION: `
@@ -264,6 +286,22 @@ export const SQL_QUERIES = {
         FROM accounts WHERE isDeleted = 0 ORDER BY name ASC
     `,
 
+    SELECT_ALL_ACCOUNTS_INCLUDING_DELETED: `
+        SELECT id, name, type, institutionName, isActive, deletedAt, isDeleted, clientId, createdAt, updatedAt,
+               accountNumber, abbreviation, openingBalance, openingDate, notes, isFavorite, isTaxRelated, linkedAccountId, creditCardDetails
+        FROM accounts ORDER BY name ASC
+    `,
+
+    SELECT_ACCOUNT_BALANCE_DELTAS: `
+        SELECT
+            accountId,
+            COALESCE(SUM(CASE WHEN status IN ('cleared', 'reconciled') THEN totalAmount ELSE 0 END), 0) AS clearedDelta,
+            COALESCE(SUM(totalAmount), 0) AS pendingDelta
+        FROM transactions
+        WHERE isDeleted = 0
+        GROUP BY accountId
+    `,
+
     // Payee queries
     INSERT_PAYEE: `
         INSERT INTO payees (
@@ -275,11 +313,15 @@ export const SQL_QUERIES = {
     `,
 
     SELECT_ALL_PAYEES: `
-        SELECT * FROM payees WHERE isDeleted = 0 ORDER BY name ASC
+        SELECT id, name, address, city, state, zipCode, latitude, longitude,
+               website, phone, notes, defaultCategoryId, createdAt, updatedAt
+        FROM payees WHERE isDeleted = 0 ORDER BY name ASC
     `,
 
     SELECT_PAYEE_BY_NAME: `
-        SELECT * FROM payees WHERE name = ? AND isDeleted = 0
+        SELECT id, name, address, city, state, zipCode, latitude, longitude,
+               website, phone, notes, defaultCategoryId, createdAt, updatedAt
+        FROM payees WHERE name = ? AND isDeleted = 0
     `,
 
     // Category queries
@@ -288,8 +330,15 @@ export const SQL_QUERIES = {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
 
+    UPDATE_CATEGORY: `
+        UPDATE categories
+        SET parentId = ?, name = ?, description = ?, isActive = ?, clientId = ?, updatedAt = ?
+        WHERE id = ?
+    `,
+
     SELECT_ALL_CATEGORIES: `
-        SELECT * FROM categories WHERE isDeleted = 0 ORDER BY parentId ASC, name ASC
+        SELECT id, parentId, name, description, isActive, createdAt, updatedAt
+        FROM categories WHERE isDeleted = 0 ORDER BY parentId ASC, name ASC
     `,
 
     // Category Alias queries
@@ -335,7 +384,13 @@ export const SQL_QUERIES = {
     `,
 
     SELECT_SPLITS_BY_TRANSACTION: `
-SELECT * FROM splits WHERE transactionId = ? AND isDeleted = 0 ORDER BY id
+        SELECT id, transactionId, categoryId, memo, amount
+        FROM splits WHERE transactionId = ? AND isDeleted = 0 ORDER BY id
+    `,
+
+    SELECT_ALL_SPLITS: `
+        SELECT id, transactionId, categoryId, memo, amount
+        FROM splits WHERE isDeleted = 0 ORDER BY transactionId, id
     `,
 
     DELETE_SPLITS_BY_TRANSACTION: `
@@ -513,7 +568,7 @@ interface ISqlJsWindow extends Window {
 type SqlValue = string | number | null | Uint8Array;
 
 /**
- * Load SQL.js via script tag to bypass bundler issues with 'fs' and Node modules
+ * Load SQL.js via local bundled script to avoid CDN dependency and support offline cold boot.
  */
 async function loadSqlJsScript(): Promise<void> {
     if (typeof window === 'undefined') return;
@@ -521,10 +576,10 @@ async function loadSqlJsScript(): Promise<void> {
 
     return new Promise((resolve: () => void, reject: (reason: Error) => void) => {
         const script: HTMLScriptElement = document.createElement('script');
-        script.src = 'https://sql.js.org/dist/sql-wasm.js';
+        script.src = '/assets/sqljs/sql-wasm.js';
         script.async = true;
         script.onload = (): void => resolve();
-        script.onerror = (): void => reject(new Error('Failed to load SQL.js script'));
+        script.onerror = (): void => reject(new Error('Failed to load local SQL.js script'));
         document.head.appendChild(script);
     });
 }
@@ -721,6 +776,13 @@ async function runMaintenance(dbInstance: Database): Promise<void> {
 }
 
 /**
+ * Public entry point to migrate/seed an isolated SQLite database instance (e.g. downloaded remote DB before merge).
+ */
+export async function runMaintenanceForDb(dbInstance: Database): Promise<void> {
+    await runMaintenance(dbInstance);
+}
+
+/**
  * Internal helper to ensure SQL.js is initialized
  */
 async function ensureSqlJs(): Promise<SqlJsStatic> {
@@ -735,7 +797,7 @@ async function ensureSqlJs(): Promise<SqlJsStatic> {
     }
 
     SQL = await initSqlJs({
-        locateFile: (file: string): string => `https://sql.js.org/dist/${file}`
+        locateFile: (file: string): string => `/assets/sqljs/${file}`
     });
     return SQL;
 }
@@ -799,6 +861,7 @@ export function getDb(): Database | null {
  */
 export function resetDatabase(): void {
     db = null;
+    SQL = null;
 }
 
 export function insertTransfer(transfer: ITransfer): void {
@@ -1017,8 +1080,27 @@ export function applyReconciliationBatch(
     }
 }
 
+export function insertTransferAtomic(
+    fromTx: ITransaction,
+    toTx: ITransaction,
+    transfer: ITransfer
+): void {
+    if (!db) throw new Error('Database not initialized');
+
+    db.run('BEGIN TRANSACTION');
+    try {
+        insertTransaction(fromTx);
+        insertTransaction(toTx);
+        insertTransfer(transfer);
+        db.run('COMMIT');
+    } catch (error: unknown) {
+        db.run('ROLLBACK');
+        throw error;
+    }
+}
+
 /**
- * Get all transactions with their splits
+ * Get all transactions with their splits (batched in a single splits query)
  */
 export function getAllTransactions(): Array<ITransaction> {
     if (!db) throw new Error('Database not initialized');
@@ -1026,47 +1108,47 @@ export function getAllTransactions(): Array<ITransaction> {
     const txRows: Array<QueryExecResult> = db.exec(SQL_QUERIES.SELECT_ALL_TRANSACTIONS);
     if (txRows.length === 0) return new Array<ITransaction>();
 
-    const transactions: Array<ITransaction> = new Array<ITransaction>();
     const txData: QueryExecResult | undefined = txRows.at(0);
-
     if (!txData) return new Array<ITransaction>();
 
+    const splitsByTxId = new Map<string, Array<ISplit>>();
+    const allSplitsResult: Array<QueryExecResult> = db.exec(SQL_QUERIES.SELECT_ALL_SPLITS);
+    const splitData = allSplitsResult.at(0);
+    if (splitData) {
+        for (const splitRow of splitData.values) {
+            const txId = splitRow[1] as string;
+            const list = splitsByTxId.get(txId) ?? [];
+            list.push({
+                id: splitRow[0] as string,
+                categoryId: (splitRow[2] as string) || null,
+                memo: (splitRow[3] as string) || '',
+                amount: splitRow[4] as number
+            } satisfies ISplit);
+            splitsByTxId.set(txId, list);
+        }
+    }
+
+    const transactions: Array<ITransaction> = new Array<ITransaction>();
     for (const row of txData.values) {
-        const txId: string = row[TRANSACTION_COLUMNS.ID]?.toString() || '';
+        const txId: string = row[0]?.toString() || '';
         if (!txId) continue;
 
-        // Get splits for this transaction
-        const splitRows: Array<QueryExecResult> = db.exec(
-            SQL_QUERIES.SELECT_SPLITS_BY_TRANSACTION,
-            [txId]
-        );
-
-        const splits: Array<ISplit> = new Array<ISplit>();
-        if (splitRows.length > 0 && splitRows[0]) {
-            for (const splitRow of splitRows[0].values) {
-                splits.push({
-                    id: splitRow[SPLIT_COLUMNS.ID] as string,
-                    amount: splitRow[SPLIT_COLUMNS.AMOUNT] as number,
-                    memo: (splitRow[SPLIT_COLUMNS.MEMO] as string) || '',
-                    categoryId: (splitRow[SPLIT_COLUMNS.CATEGORY_ID] as string) || null
-                } satisfies ISplit);
-            }
-        }
-
+        const linkedTransferId = (row[10] as string | null) ?? undefined;
         transactions.push({
             id: txId,
-            accountId: row[TRANSACTION_COLUMNS.ACCOUNT_ID] as string,
-            payeeId: row[TRANSACTION_COLUMNS.PAYEE_ID] as string,
-            date: row[TRANSACTION_COLUMNS.DATE] as ISODateString,
-            payee: row[TRANSACTION_COLUMNS.PAYEE] as string,
-            memo: row[TRANSACTION_COLUMNS.MEMO] as string,
-            totalAmount: row[TRANSACTION_COLUMNS.TOTAL_AMOUNT] as number,
-            status: row[TRANSACTION_COLUMNS.STATUS] as TransactionStatus,
-            checkNumber: (row[TRANSACTION_COLUMNS.CHECK_NUMBER] as string) || '',
-            importHash: row[TRANSACTION_COLUMNS.IMPORT_HASH] as string,
-            createdAt: row[TRANSACTION_COLUMNS.CREATED_AT] as ISODateString,
-            updatedAt: row[TRANSACTION_COLUMNS.UPDATED_AT] as ISODateString,
-            splits
+            accountId: row[1] as string,
+            payeeId: row[2] as string,
+            date: row[3] as ISODateString,
+            payee: row[4] as string,
+            memo: (row[5] as string) ?? '',
+            totalAmount: row[6] as number,
+            status: row[7] as TransactionStatus,
+            checkNumber: (row[8] as string | null) ?? null,
+            importHash: (row[9] as string) ?? '',
+            ...(linkedTransferId ? { linkedTransferId } : {}),
+            createdAt: (row[11] as ISODateString) ?? ('' as ISODateString),
+            updatedAt: (row[12] as ISODateString) ?? ('' as ISODateString),
+            splits: splitsByTxId.get(txId) ?? []
         } satisfies ITransaction);
     }
 
@@ -1132,8 +1214,29 @@ export function deleteTransaction(txId: string): void {
 export function getAllAccounts(includeDeleted = false): Array<IAccount> {
     if (!db) throw new Error('Database not initialized');
 
-    const result: Array<QueryExecResult> = db.exec(SQL_QUERIES.SELECT_ALL_ACCOUNTS);
+    const result: Array<QueryExecResult> = db.exec(
+        includeDeleted
+            ? SQL_QUERIES.SELECT_ALL_ACCOUNTS_INCLUDING_DELETED
+            : SQL_QUERIES.SELECT_ALL_ACCOUNTS
+    );
     if (result.length === 0 || !result[0]) return new Array<IAccount>();
+
+    const deltaMap = new Map<string, { clearedDelta: Cents; pendingDelta: Cents }>();
+    const deltaResult: Array<QueryExecResult> = db.exec(SQL_QUERIES.SELECT_ACCOUNT_BALANCE_DELTAS);
+    if (deltaResult.length > 0 && deltaResult[0]?.values) {
+        for (const dRow of deltaResult[0].values) {
+            const accId = dRow[0] as string;
+            const clearedDelta = (
+                typeof dRow[1] === 'number' ? dRow[1] : Number(dRow[1] ?? 0)
+            ) as Cents;
+            const pendingDelta = (
+                typeof dRow[2] === 'number' ? dRow[2] : Number(dRow[2] ?? 0)
+            ) as Cents;
+            if (accId) {
+                deltaMap.set(accId, { clearedDelta, pendingDelta });
+            }
+        }
+    }
 
     return result[0].values
         .map((row: Array<SqlValue>): IAccount => {
@@ -1147,8 +1250,15 @@ export function getAllAccounts(includeDeleted = false): Array<IAccount> {
                 }
             }
 
+            const accountId = row[0] as string;
+            const openingBalance: Cents =
+                typeof row[12] === 'number' ? (row[12] as Cents) : (Number(row[12] ?? 0) as Cents);
+            const deltas = deltaMap.get(accountId);
+            const computedCleared: Cents = openingBalance + (deltas?.clearedDelta ?? 0);
+            const computedPending: Cents = openingBalance + (deltas?.pendingDelta ?? 0);
+
             const account: IAccount = {
-                id: row[0] as string,
+                id: accountId,
                 name: row[1] as string,
                 type: row[2] as IAccount['type'],
                 institutionName: row[3] as string,
@@ -1156,17 +1266,15 @@ export function getAllAccounts(includeDeleted = false): Array<IAccount> {
                 deletedAt: (row[5] as string) || null,
                 createdAt: row[8] as ISODateString,
                 updatedAt: row[9] as ISODateString,
-                clearedBalance: 0, // Calculated dynamically in store
-                pendingBalance: 0, // Calculated dynamically in store
+                clearedBalance: computedCleared,
+                pendingBalance: computedPending,
                 ...(row[10] !== null && row[10] !== undefined
                     ? { accountNumber: row[10] as string }
                     : {}),
                 ...(row[11] !== null && row[11] !== undefined
                     ? { abbreviation: row[11] as string }
                     : {}),
-                ...(typeof row[12] === 'number' && row[12] !== 0
-                    ? { openingBalance: row[12] as Cents }
-                    : {}),
+                ...(openingBalance !== 0 ? { openingBalance } : {}),
                 ...(row[13] !== null && row[13] !== undefined
                     ? { openingDate: row[13] as ISODateString }
                     : {}),
@@ -1360,6 +1468,16 @@ export function purgeAccountCascade(accountId: string): void {
              WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = ?)`,
             [accountId]
         );
+        db.run(
+            `DELETE FROM recurring_splits
+             WHERE scheduleId IN (SELECT id FROM recurring_schedules WHERE accountId = ?)`,
+            [accountId]
+        );
+        db.run('DELETE FROM recurring_schedules WHERE accountId = ?', [accountId]);
+        db.run('DELETE FROM transfers WHERE fromAccountId = ? OR toAccountId = ?', [
+            accountId,
+            accountId
+        ]);
         db.run('DELETE FROM transactions WHERE accountId = ?', [accountId]);
         db.run('DELETE FROM loan_details WHERE account_id = ?', [accountId]);
         db.run('DELETE FROM accounts WHERE id = ?', [accountId]);
@@ -1507,8 +1625,8 @@ export function getAllPayees(): Array<IPayee> {
             phone: row[9] as string | null,
             notes: row[10] as string | null,
             defaultCategoryId: row[11] as string | null,
-            createdAt: row[14] as ISODateString,
-            updatedAt: row[15] as ISODateString
+            createdAt: row[12] as ISODateString,
+            updatedAt: row[13] as ISODateString
         })
     );
 }
@@ -1537,8 +1655,8 @@ export function getPayeeByName(name: string): IPayee | null {
         phone: row[9] as string | null,
         notes: row[10] as string | null,
         defaultCategoryId: row[11] as string | null,
-        createdAt: row[14] as ISODateString,
-        updatedAt: row[15] as ISODateString
+        createdAt: row[12] as ISODateString,
+        updatedAt: row[13] as ISODateString
     };
 }
 
@@ -1619,6 +1737,59 @@ export function insertCategory(category: ICategory): void {
 }
 
 /**
+ * Update an existing category record
+ */
+export function updateCategory(category: ICategory): void {
+    if (!db) throw new Error('Database not initialized');
+    const now: string = new Date().toISOString();
+    const clientId: string = getClientId();
+    const updatedAt: string = category.updatedAt || now;
+
+    db.run(SQL_QUERIES.UPDATE_CATEGORY, [
+        category.parentId || null,
+        category.name,
+        category.description || null,
+        category.isActive ? 1 : 0,
+        clientId,
+        updatedAt,
+        category.id
+    ]);
+}
+
+/**
+ * Soft-delete a category and unlink dependent splits, recurring splits, payees, and aliases.
+ */
+export function deleteCategory(categoryId: string): void {
+    if (!db) throw new Error('Database not initialized');
+    const now: string = new Date().toISOString();
+    db.run('BEGIN TRANSACTION');
+    try {
+        db.run('UPDATE splits SET categoryId = NULL, updatedAt = ? WHERE categoryId = ?', [
+            now,
+            categoryId
+        ]);
+        db.run(
+            'UPDATE recurring_splits SET categoryId = NULL, updatedAt = ? WHERE categoryId = ?',
+            [now, categoryId]
+        );
+        db.run(
+            'UPDATE payees SET defaultCategoryId = NULL, updatedAt = ? WHERE defaultCategoryId = ?',
+            [now, categoryId]
+        );
+        db.run('DELETE FROM category_aliases WHERE categoryId = ?', [categoryId]);
+        db.run('UPDATE categories SET parentId = NULL, updatedAt = ? WHERE parentId = ?', [
+            now,
+            categoryId
+        ]);
+        db.run(SQL_QUERIES.DELETE_CATEGORY, [now, categoryId]);
+        db.run('COMMIT');
+    } catch (e: unknown) {
+        db.run('ROLLBACK');
+        throw e;
+    }
+}
+
+/**
  * Get all categories
  */
 export function getAllCategories(): Array<ICategory> {
@@ -1634,8 +1805,8 @@ export function getAllCategories(): Array<ICategory> {
             name: row[2] as string,
             description: row[3] as string | null,
             isActive: Boolean(row[4]),
-            createdAt: row[7] as ISODateString,
-            updatedAt: row[8] as ISODateString
+            createdAt: row[5] as ISODateString,
+            updatedAt: row[6] as ISODateString
         })
     );
 }
@@ -1717,6 +1888,8 @@ export function clearDatabase(): void {
             new Date().toISOString()
         ]);
         db.run('UPDATE loan_details SET isDeleted = 1, updated_at = ?', [new Date().toISOString()]);
+        db.run('UPDATE transfers SET isDeleted = 1, updatedAt = ?', [new Date().toISOString()]);
+        db.run('DELETE FROM category_aliases');
         // User settings and Sync metadata are preserved
         db.run('COMMIT');
     } catch (e) {
@@ -1785,8 +1958,8 @@ export function insertRecurringSchedule(schedule: IRecurringSchedule): void {
         schedule.payee || '',
         schedule.amount || 0,
         schedule.type,
-        schedule.frequency || 'Monthly',
-        schedule.paymentMethod || 'ElectronicTransfer',
+        schedule.frequency || 'monthly',
+        schedule.paymentMethod || 'electronic_transfer',
         schedule.startDate || now.slice(0, 10),
         schedule.endDate || null,
         schedule.nextDueDate || now.slice(0, 10),
@@ -1830,8 +2003,8 @@ export function updateRecurringSchedule(schedule: IRecurringSchedule): void {
         schedule.payee || '',
         schedule.amount || 0,
         schedule.type,
-        schedule.frequency || 'Monthly',
-        schedule.paymentMethod || 'ElectronicTransfer',
+        schedule.frequency || 'monthly',
+        schedule.paymentMethod || 'electronic_transfer',
         schedule.startDate || now.slice(0, 10),
         schedule.endDate || null,
         schedule.nextDueDate || now.slice(0, 10),
@@ -1864,11 +2037,20 @@ export function updateRecurringSchedule(schedule: IRecurringSchedule): void {
 }
 
 /**
- * Delete a recurring schedule
+ * Delete a recurring schedule and its splits
  */
 export function deleteRecurringSchedule(id: string): void {
     if (!db) throw new Error('Database not initialized');
-    db.run(SQL_QUERIES.DELETE_RECURRING_SCHEDULE, [id]);
+    const now: string = new Date().toISOString();
+    db.run('BEGIN TRANSACTION');
+    try {
+        db.run(SQL_QUERIES.DELETE_RECURRING_SPLITS_BY_SCHEDULE, [now, id]);
+        db.run(SQL_QUERIES.DELETE_RECURRING_SCHEDULE, [now, id]);
+        db.run('COMMIT');
+    } catch (e: unknown) {
+        db.run('ROLLBACK');
+        throw e;
+    }
 }
 export function deletePayee(payeeId: string): void {
     if (!db) throw new Error('Database not initialized');
@@ -1954,10 +2136,4 @@ export function getCategoryAlias(alias: string): string | null {
 export function upsertCategoryAlias(alias: string, categoryId: string): void {
     if (!db) throw new Error('Database not initialized');
     db.run(SQL_QUERIES.UPSERT_CATEGORY_ALIAS, [alias, categoryId]);
-}
-
-export function deleteCategory(categoryId: string): void {
-    if (!db) throw new Error('Database not initialized');
-    const now: string = new Date().toISOString();
-    db.run(SQL_QUERIES.DELETE_CATEGORY, [now, categoryId]);
 }

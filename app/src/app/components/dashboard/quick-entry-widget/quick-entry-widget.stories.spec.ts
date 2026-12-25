@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { QuickEntryWidgetComponent } from './quick-entry-widget.component';
-import { Default } from './quick-entry-widget.component.stories';
+import { Default, MortgagePayment } from './quick-entry-widget.component.stories';
 
 describe('QuickEntryWidgetComponent (Storybook Interaction Spec Wrapper)', () => {
     let mockLedgerStore: any;
@@ -27,6 +27,14 @@ describe('QuickEntryWidgetComponent (Storybook Interaction Spec Wrapper)', () =>
                     institutionName: 'Marcus',
                     type: 'savings',
                     balance: 4532110,
+                    isActive: true
+                },
+                {
+                    id: 'acc-mort',
+                    name: '304 Blackhawk',
+                    institutionName: 'Chase Home Lending',
+                    type: 'mortgage',
+                    balance: -24501552,
                     isActive: true
                 }
             ]),
@@ -51,5 +59,15 @@ describe('QuickEntryWidgetComponent (Storybook Interaction Spec Wrapper)', () =>
 
         await Default.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(fixture.nativeElement.textContent).toContain('Quick Entry');
+    });
+
+    it('executes MortgagePayment story interaction test', async () => {
+        const fixture: ComponentFixture<QuickEntryWidgetComponent> =
+            TestBed.createComponent(QuickEntryWidgetComponent);
+        fixture.componentRef.setInput('preselectedAccountId', 'acc-mort');
+        fixture.detectChanges();
+
+        await MortgagePayment.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.nativeElement.textContent).toContain('Payment');
     });
 });

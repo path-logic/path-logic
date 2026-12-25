@@ -18,7 +18,8 @@ export default tseslint.config(
             '**/storybook-static/**',
             '**/documentation.json',
             '**/.angular/**',
-            '**/scratch/**'
+            '**/scratch/**',
+            '**/vendor/**'
         ]
     },
     eslint.configs.recommended,

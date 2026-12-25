@@ -117,7 +117,7 @@
                 >
                     Cleared:
                     <span class="text-emerald-700 dark:text-emerald-400 font-mono">{{
-                        formatCurrency(clearedBalance())
+                        formattedHeaderClearedBalance()
                     }}</span>
                 </span>
                 <span
@@ -320,6 +320,8 @@
             @if (filteredTransactions(); as txData) {
                 <transaction-table
                     [data]="txData"
+                    [openingBalance]="activeAccountOpeningBalance()"
+                    [accountType]="activeAccount()?.type ?? null"
                     [isLoading]="isLoading()"
                     (editClicked)="editTransaction($event)"
                     (deleted)="deleteTransaction($event)"

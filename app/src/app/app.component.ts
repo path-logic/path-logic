@@ -15,6 +15,7 @@ import { environment } from '../environments/environment';
 import { CommandPaletteComponent } from './components/ui/command-palette/command-palette.component';
 import { EnvBannerComponent } from './components/ui/env-banner/env-banner.component';
 import { AuthService } from './services/auth/auth.service';
+import { BugSmasherService } from './services/bug-smasher/bug-smasher.service';
 import { FaviconService } from './services/favicon/favicon.service';
 import { LedgerStore } from './services/ledger-store/ledger.store';
 import { PostHogService } from './services/posthog/posthog.service';
@@ -76,6 +77,7 @@ export class AppComponent {
     private readonly syncService = inject(SyncService);
     private readonly ledgerStore = inject(LedgerStore);
     private readonly posthogService = inject(PostHogService);
+    private readonly bugSmasherService = inject(BugSmasherService);
     private readonly platformId = inject(PLATFORM_ID);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -106,6 +108,10 @@ export class AppComponent {
                 ui_host: 'https://us.posthog.com',
                 capture_exceptions: true
             });
+        }
+
+        if (isPlatformBrowser(this.platformId)) {
+            void this.bugSmasherService.initialize();
         }
 
         // ── Local-First startup: Firebase confirmed → IndexedDB → Drive sync ──

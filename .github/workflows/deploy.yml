@@ -22,6 +22,13 @@ jobs:
 
             - run: npm ci --force
 
+            - name: Write Bug Smasher Runtime Config
+              run: node scripts/write-bug-smasher-config.mjs
+              env:
+                  BUG_SMASHER_ENDPOINT: ${{ vars.BUG_SMASHER_ENDPOINT || 'https://bug-smasher-ce9fb.web.app' }}
+                  BUG_SMASHER_PROJECT_ID: ${{ vars.BUG_SMASHER_PROJECT_ID || 'proj_47248b0e42404658' }}
+                  BUG_SMASHER_INGEST_KEY: ${{ secrets.BUG_SMASHER_INGEST_KEY }}
+
             # Build web app with environment-specific configuration
             - name: Build Web App
               run: |

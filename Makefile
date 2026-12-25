@@ -1,51 +1,110 @@
 # Path Logic - Development Makefile
-# Tooling and utility commands (keeps package.json clean)
 
-.PHONY: help format format-check typecheck lint clean install test
+.DEFAULT_GOAL := help
 
-# Default target
-help:
-	@echo "Path Logic - Available Commands"
+.PHONY: help list-targets completion \
+	install \
+	dev storybook \
+	build build-staging build-storybook \
+	test test-storybook e2e \
+	format format-check typecheck lint \
+	deploy \
+	clean
+
+##@ General
+
+help: ## Show this grouped list of targets
+	@awk 'BEGIN {FS = ":.*## *"; printf "\n\033[1mPath Logic\033[0m — Available Targets\n"} \
+		/^[a-zA-Z0-9_.-]+:.*##/ { printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2 } \
+		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) }' $(MAKEFILE_LIST)
 	@echo ""
-	@echo "  make install      Install dependencies"
-	@echo "  make format       Format all files with Prettier"
-	@echo "  make format-check Check formatting (CI)"
-	@echo "  make typecheck    Run TypeScript type checking"
-	@echo "  make lint         Run all linters"
-	@echo "  make test         Run all tests"
-	@echo "  make clean        Remove build artifacts"
-	@echo ""
-	@echo "For app commands, use npm scripts:"
-	@echo "  npm run dev       Start development server"
-	@echo "  npm run build     Build for production"
-	@echo "  npm run start     Start production server"
 
-# === DEPENDENCIES ===
+list-targets: ## Print all target names (for shell completion)
+	@awk -F: '/^[a-zA-Z0-9_.-]+:.*##/ { print $$1 }' $(MAKEFILE_LIST)
 
-install:
+completion: ## Output bash target completion script (eval "$(make -s completion)")
+	@printf '%s\n' \
+		'_make_target_completion() {' \
+		'  local cur dir="." file="" i' \
+		'  cur="$${COMP_WORDS[COMP_CWORD]}"' \
+		'  for ((i=1; i<COMP_CWORD; i++)); do' \
+		'    case "$${COMP_WORDS[i]}" in' \
+		'      -C|--directory) dir="$${COMP_WORDS[i+1]}"; ((i++)) ;;' \
+		'      -f|--file|--makefile) file="$${COMP_WORDS[i+1]}"; ((i++)) ;;' \
+		'    esac' \
+		'  done' \
+		'  if [[ -z "$$file" ]]; then' \
+		'    for cand in GNUmakefile makefile Makefile; do' \
+		'      if [[ -f "$$dir/$$cand" ]]; then file="$$dir/$$cand"; break; fi' \
+		'    done' \
+		'  elif [[ "$$file" != /* ]]; then' \
+		'    file="$$dir/$$file"' \
+		'  fi' \
+		'  [[ -f "$$file" ]] || return 0' \
+		'  local targets' \
+		'  targets=$$(awk -F: '\''/^[a-zA-Z0-9_.-]+:([^=]|$$)/ && $$1 !~ /^\./ { print $$1 }'\'' "$$file")' \
+		'  COMPREPLY=( $$(compgen -W "$$targets" -- "$$cur") )' \
+		'}' \
+		'complete -F _make_target_completion make'
+
+##@ Setup
+
+install: ## Install dependencies
 	npm ci --force
 
-# === CODE QUALITY ===
+##@ Development
 
-format:
-	npm run format
+dev: ## Start development server
+	npm run dev
 
-format-check:
-	npm run format-check
+storybook: ## Start Storybook dev server
+	npm run storybook
 
-typecheck:
-	npm run typecheck
+##@ Build
 
-lint:
-	npm run lint
-	@echo "✅ All linting checks passed"
+build: ## Build for production
+	npm run build
 
-test:
+build-staging: ## Build for staging
+	npm run build-staging
+
+build-storybook: ## Build static Storybook
+	npm run build-storybook
+
+##@ Testing
+
+test: ## Run all tests
 	npm run test
 	@echo "✅ All tests passed"
 
-# === CLEANUP ===
+test-storybook: ## Run Storybook test runner
+	npm run test-storybook
 
-clean:
+e2e: ## Run Playwright E2E tests
+	npm run e2e
+
+##@ Quality
+
+format: ## Format all files with Prettier
+	npm run format
+
+format-check: ## Check formatting (CI)
+	npm run format-check
+
+typecheck: ## Run TypeScript type checking
+	npm run typecheck
+
+lint: ## Run all linters
+	npm run lint
+	@echo "✅ All linting checks passed"
+
+##@ Deployment
+
+deploy: ## Deploy to Firebase Hosting
+	npx firebase deploy --only hosting
+
+##@ Cleanup
+
+clean: ## Remove build artifacts
 	rm -rf .next out dist node_modules/.cache
 	@echo "✅ Cleaned build artifacts"

@@ -189,6 +189,7 @@ describe('LoanDetailsFormComponent', () => {
             expect(emittedAccount.name).toBe('Primary Mortgage');
             expect(emittedAccount.type).toBe(AccountType.Mortgage);
             expect(emittedAccount.institutionName).toBe('Chase Home Lending');
+            expect(emittedAccount.openingBalance).toBe(-19500000);
             expect(emittedAccount.clearedBalance).toBe(-19500000);
             expect(emittedAccount.pendingBalance).toBe(-19500000);
 
