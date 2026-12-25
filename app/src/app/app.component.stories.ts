@@ -66,10 +66,13 @@ const createMockLedgerStore = () => ({
     isLoading: signal<boolean>(false),
     isDirty: signal<boolean>(false),
     syncStatus: signal<string>('idle'),
+    syncError: signal<string | null>(null),
     authError: signal<boolean>(false),
     hasLocalFallback: signal<boolean>(true),
     mergeCount: signal<number>(0),
     syncConflicts: signal<Array<any>>([]),
+    vaultPassphrase: signal<string | null>('mock-story-passphrase'),
+    setVaultPassphrase: fn(),
     initialize: fn(async () => {}),
     commitToLocal: fn(async () => {})
 });
@@ -94,6 +97,7 @@ const createMockPostHogService = () => ({
 });
 
 const createMockThemeService = () => ({
+    preference: signal<string>('light'),
     resolvedTheme: signal<string>('light'),
     setTheme: fn(),
     toggleTheme: fn()

@@ -9,7 +9,11 @@ import { AuthService } from '../../../../services/auth/auth.service';
 import { LedgerStore } from '../../../../services/ledger-store/ledger.store';
 import { SecurityManagerService } from '../../../../services/security-manager/security-manager.service';
 import { SyncService } from '../../../../services/sync/sync.service';
-import { DevMaintenanceComponent, DevMaintenanceStorageService } from './dev-maintenance.component';
+import {
+    DevMaintenanceComponent,
+    DevMaintenanceStorageService,
+    MaintenanceConfirmAction
+} from './dev-maintenance.component';
 
 describe('DevMaintenanceComponent', () => {
     let component: DevMaintenanceComponent;
@@ -17,13 +21,13 @@ describe('DevMaintenanceComponent', () => {
 
     let mockAccessToken: WritableSignal<string | null>;
     let mockIsInitialized: WritableSignal<boolean>;
-    let mockAccounts: WritableSignal<Array<any>>;
-    let mockPayees: WritableSignal<Array<any>>;
-    let mockCategories: WritableSignal<Array<any>>;
+    let mockAccounts: WritableSignal<Array<Record<string, unknown>>>;
+    let mockPayees: WritableSignal<Array<Record<string, unknown>>>;
+    let mockCategories: WritableSignal<Array<Record<string, unknown>>>;
 
     let mockAuthService: {
         accessToken: WritableSignal<string | null>;
-        currentUser: WritableSignal<any>;
+        currentUser: WritableSignal<Record<string, unknown>>;
         isLoggedIn: WritableSignal<boolean>;
     };
 
@@ -31,15 +35,15 @@ describe('DevMaintenanceComponent', () => {
         isInitialized: WritableSignal<boolean>;
         initialize: ReturnType<typeof vi.fn>;
         reset: ReturnType<typeof vi.fn>;
-        accounts: WritableSignal<Array<any>>;
-        payees: WritableSignal<Array<any>>;
-        categories: WritableSignal<Array<any>>;
-        transactions: WritableSignal<Array<any>>;
-        schedules: WritableSignal<Array<any>>;
+        accounts: WritableSignal<Array<Record<string, unknown>>>;
+        payees: WritableSignal<Array<Record<string, unknown>>>;
+        categories: WritableSignal<Array<Record<string, unknown>>>;
+        transactions: WritableSignal<Array<Record<string, unknown>>>;
+        schedules: WritableSignal<Array<Record<string, unknown>>>;
         syncStatus: WritableSignal<string>;
         authError: WritableSignal<boolean>;
         hasLocalFallback: WritableSignal<boolean>;
-        syncConflicts: WritableSignal<Array<any>>;
+        syncConflicts: WritableSignal<Array<Record<string, unknown>>>;
         mergeCount: WritableSignal<number>;
     };
 
@@ -64,7 +68,6 @@ describe('DevMaintenanceComponent', () => {
 
     beforeEach(async () => {
         vi.restoreAllMocks();
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
 
         mockStorageService = {
             factoryResetDrive: vi.fn().mockResolvedValue(undefined),
@@ -76,20 +79,23 @@ describe('DevMaintenanceComponent', () => {
 
         mockAccessToken = signal<string | null>('valid-token-1234');
         mockIsInitialized = signal<boolean>(true);
-        mockAccounts = signal<Array<any>>([
+        mockAccounts = signal<Array<Record<string, unknown>>>([
             { id: 'acc-1', name: 'Checking Account', type: 'Checking', isActive: true },
             { id: 'acc-2', name: 'Old Credit Card', type: 'Credit', isActive: false }
         ]);
-        mockPayees = signal<Array<any>>([
+        mockPayees = signal<Array<Record<string, unknown>>>([
             { id: 'payee-1', name: 'Central Electric', notes: 'Monthly Utility' }
         ]);
-        mockCategories = signal<Array<any>>([
+        mockCategories = signal<Array<Record<string, unknown>>>([
             { id: 'cat-1', name: 'Utilities', description: 'Power & Gas', parentId: null }
         ]);
 
         mockAuthService = {
             accessToken: mockAccessToken,
-            currentUser: signal<any>({ uid: 'test-user', email: 'dev@pathlogic.io' }),
+            currentUser: signal<Record<string, unknown>>({
+                uid: 'test-user',
+                email: 'dev@pathlogic.io'
+            }),
             isLoggedIn: signal<boolean>(true)
         };
 
@@ -100,12 +106,12 @@ describe('DevMaintenanceComponent', () => {
             accounts: mockAccounts,
             payees: mockPayees,
             categories: mockCategories,
-            transactions: signal<Array<any>>([]),
-            schedules: signal<Array<any>>([]),
+            transactions: signal<Array<Record<string, unknown>>>([]),
+            schedules: signal<Array<Record<string, unknown>>>([]),
             syncStatus: signal<string>('synced'),
             authError: signal<boolean>(false),
             hasLocalFallback: signal<boolean>(true),
-            syncConflicts: signal<Array<any>>([]),
+            syncConflicts: signal<Array<Record<string, unknown>>>([]),
             mergeCount: signal<number>(0)
         };
 
@@ -142,9 +148,10 @@ describe('DevMaintenanceComponent', () => {
         expect(component.activeTab()).toBe('accounts');
         expect(component.isResetting()).toBe(false);
         expect(component.resetSuccess()).toBeNull();
+        expect(component.pendingConfirmation()).toBeNull();
     });
 
-    it('should trigger ledgerStore.initialize when entering if store is not initialized', async () => {
+    it('should trigger ledgerStore.initialize when entering if store is not initialized', () => {
         mockIsInitialized.set(false);
         const fixtureUninit = TestBed.createComponent(DevMaintenanceComponent);
         fixtureUninit.detectChanges();
@@ -152,11 +159,17 @@ describe('DevMaintenanceComponent', () => {
         expect(mockLedgerStore.initialize).toHaveBeenCalled();
     });
 
-    it('should execute full factory reset when token is present and user confirms', async () => {
-        await component.handleFactoryReset();
+    it('should open in-app confirmation modal instead of native confirm() and execute factory reset when confirmed', async () => {
+        const nativeConfirmSpy = vi.spyOn(window, 'confirm');
+
+        component.handleFactoryReset();
+        expect(nativeConfirmSpy).not.toHaveBeenCalled();
+        expect(component.pendingConfirmation()?.action).toBe(MaintenanceConfirmAction.FactoryReset);
+
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
-        expect(window.confirm).toHaveBeenCalled();
+        expect(component.pendingConfirmation()).toBeNull();
         expect(mockStorageService.factoryResetDrive).toHaveBeenCalledWith('valid-token-1234');
         expect(mockStorageService.clearLocalSnapshot).toHaveBeenCalled();
         expect(mockLedgerStore.reset).toHaveBeenCalled();
@@ -170,7 +183,8 @@ describe('DevMaintenanceComponent', () => {
     it('should perform partial wipe when no access token is available', async () => {
         mockAccessToken.set(null);
 
-        await component.handleFactoryReset();
+        component.handleFactoryReset();
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
         expect(mockStorageService.factoryResetDrive).not.toHaveBeenCalled();
@@ -190,7 +204,8 @@ describe('DevMaintenanceComponent', () => {
             new Error('Cloud connection failed')
         );
 
-        await component.handleFactoryReset();
+        component.handleFactoryReset();
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
         expect(mockStorageService.factoryResetDrive).toHaveBeenCalled();
@@ -204,7 +219,8 @@ describe('DevMaintenanceComponent', () => {
     it('should handle factory reset error when clearLocalSnapshot fails', async () => {
         mockStorageService.clearLocalSnapshot.mockRejectedValueOnce(new Error('IndexedDB failure'));
 
-        await component.handleFactoryReset();
+        component.handleFactoryReset();
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
         expect(component.resetSuccess()).toBe(false);
@@ -212,19 +228,26 @@ describe('DevMaintenanceComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('Reset failed.');
     });
 
-    it('should cancel factory reset when confirm is rejected', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(false);
+    it('should cancel factory reset when modal is dismissed', () => {
+        component.handleFactoryReset();
+        expect(component.pendingConfirmation()).not.toBeNull();
 
-        await component.handleFactoryReset();
+        component.cancelPendingAction();
 
+        expect(component.pendingConfirmation()).toBeNull();
         expect(mockStorageService.factoryResetDrive).not.toHaveBeenCalled();
         expect(mockStorageService.clearLocalSnapshot).not.toHaveBeenCalled();
         expect(mockLedgerStore.reset).not.toHaveBeenCalled();
         expect(component.resetSuccess()).toBeNull();
     });
 
-    it('should execute force wipe local data without calling cloud wipe', async () => {
-        await component.handleForceWipeLocal();
+    it('should execute force wipe local data without calling cloud wipe when confirmed', async () => {
+        component.handleForceWipeLocal();
+        expect(component.pendingConfirmation()?.action).toBe(
+            MaintenanceConfirmAction.ForceWipeLocal
+        );
+
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
         expect(mockStorageService.factoryResetDrive).not.toHaveBeenCalled();
@@ -233,10 +256,9 @@ describe('DevMaintenanceComponent', () => {
         expect(component.resetSuccess()).toBe(true);
     });
 
-    it('should cancel force wipe local data when confirm is rejected', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(false);
-
-        await component.handleForceWipeLocal();
+    it('should cancel force wipe local data when modal is dismissed', () => {
+        component.handleForceWipeLocal();
+        component.cancelPendingAction();
 
         expect(mockStorageService.clearLocalSnapshot).not.toHaveBeenCalled();
         expect(mockLedgerStore.reset).not.toHaveBeenCalled();
@@ -246,7 +268,8 @@ describe('DevMaintenanceComponent', () => {
     it('should handle force wipe local failure gracefully', async () => {
         mockStorageService.clearLocalSnapshot.mockRejectedValueOnce(new Error('Storage locked'));
 
-        await component.handleForceWipeLocal();
+        component.handleForceWipeLocal();
+        await component.confirmPendingAction();
         fixture.detectChanges();
 
         expect(component.resetSuccess()).toBe(false);
@@ -254,36 +277,38 @@ describe('DevMaintenanceComponent', () => {
     });
 
     it('should soft delete account and refresh store when confirmed', async () => {
-        await component.handleDeleteAccount('acc-1');
+        component.handleDeleteAccount('acc-1');
+        await component.confirmPendingAction();
 
         expect(mockStorageService.softDeleteAccount).toHaveBeenCalledWith('acc-1');
         expect(mockLedgerStore.initialize).toHaveBeenCalled();
     });
 
-    it('should not soft delete account when confirm is rejected', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(false);
-
-        await component.handleDeleteAccount('acc-1');
+    it('should not soft delete account when confirmation is cancelled', () => {
+        component.handleDeleteAccount('acc-1');
+        component.cancelPendingAction();
 
         expect(mockStorageService.softDeleteAccount).not.toHaveBeenCalled();
         expect(mockLedgerStore.initialize).not.toHaveBeenCalled();
     });
 
     it('should delete payee and refresh store when confirmed', async () => {
-        await component.handleDeletePayee('payee-1');
+        component.handleDeletePayee('payee-1');
+        await component.confirmPendingAction();
 
         expect(mockStorageService.deletePayee).toHaveBeenCalledWith('payee-1');
         expect(mockLedgerStore.initialize).toHaveBeenCalled();
     });
 
     it('should delete category and refresh store when confirmed', async () => {
-        await component.handleDeleteCategory('cat-1');
+        component.handleDeleteCategory('cat-1');
+        await component.confirmPendingAction();
 
         expect(mockStorageService.deleteCategory).toHaveBeenCalledWith('cat-1');
         expect(mockLedgerStore.initialize).toHaveBeenCalled();
     });
 
-    it('should refresh store when refreshStore is called or Refresh State button clicked', () => {
+    it('should refresh store when refreshStore is called', () => {
         component.refreshStore();
         expect(mockLedgerStore.initialize).toHaveBeenCalledTimes(1);
     });
@@ -292,17 +317,14 @@ describe('DevMaintenanceComponent', () => {
         expect(component.activeTab()).toBe('accounts');
         expect(fixture.nativeElement.textContent).toContain('Checking Account');
 
-        // Switch to payees
         component.activeTab.set('payees');
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Central Electric');
 
-        // Switch to categories
         component.activeTab.set('categories');
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Utilities');
 
-        // Switch back to accounts
         component.activeTab.set('accounts');
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Checking Account');

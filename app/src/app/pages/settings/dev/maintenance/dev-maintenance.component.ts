@@ -8,6 +8,7 @@ import {
     signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DialogModule } from 'primeng/dialog';
 
 import { environment } from '../../../../../environments/environment';
 import { AppShellComponent } from '../../../../components/layout/app-shell/app-shell.component';
@@ -16,6 +17,22 @@ import * as LocalPersistenceAdapter from '../../../../lib/storage/LocalPersisten
 import * as SQLiteAdapter from '../../../../lib/storage/SQLiteAdapter';
 import { AuthService } from '../../../../services/auth/auth.service';
 import { LedgerStore } from '../../../../services/ledger-store/ledger.store';
+
+export enum MaintenanceConfirmAction {
+    FactoryReset = 'factory_reset',
+    ForceWipeLocal = 'force_wipe_local',
+    DeleteAccount = 'delete_account',
+    DeletePayee = 'delete_payee',
+    DeleteCategory = 'delete_category'
+}
+
+export interface IPendingMaintenanceConfirmation {
+    action: MaintenanceConfirmAction;
+    title: string;
+    message: string;
+    confirmLabel: string;
+    targetId?: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class DevMaintenanceStorageService {
@@ -47,7 +64,7 @@ export class DevMaintenanceStorageService {
 @Component({
     selector: 'dev-maintenance',
     standalone: true,
-    imports: [CommonModule, RouterLink, AppShellComponent],
+    imports: [CommonModule, RouterLink, DialogModule, AppShellComponent],
     templateUrl: './dev-maintenance.component.html',
     styleUrls: ['./dev-maintenance.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
@@ -62,27 +79,112 @@ export class DevMaintenanceComponent {
     readonly resetSuccess = signal<boolean | null>(null);
     readonly wasPartial = signal<boolean>(false);
     readonly activeTab = signal<'accounts' | 'payees' | 'categories'>('accounts');
+    readonly pendingConfirmation = signal<IPendingMaintenanceConfirmation | null>(null);
     readonly appEnv = environment.appEnv;
 
     constructor() {
         // Initialize store on entry if needed
         effect(() => {
             if (!this.ledgerStore.isInitialized()) {
-                this.ledgerStore.initialize();
+                void this.ledgerStore.initialize();
             }
         });
     }
 
-    // Actions
-    async handleFactoryReset(): Promise<void> {
-        if (
-            !confirm(
-                'NUCLEAR OPTION: Are you absolutely sure? This will PERMANENTLY destroy all data in this environment (Google Drive & Local). This cannot be undone.'
-            )
-        ) {
-            return;
-        }
+    // Actions — open in-app confirmation modal before running destructive operations
+    handleFactoryReset(): void {
+        this.pendingConfirmation.set({
+            action: MaintenanceConfirmAction.FactoryReset,
+            title: 'Confirm Factory Reset',
+            message:
+                'NUCLEAR OPTION: Are you absolutely sure? This will PERMANENTLY destroy all data in this environment (Google Drive & Local). This cannot be undone.',
+            confirmLabel: 'Destroy All Data'
+        });
+    }
 
+    handleForceWipeLocal(): void {
+        this.pendingConfirmation.set({
+            action: MaintenanceConfirmAction.ForceWipeLocal,
+            title: 'Confirm Local Wipe',
+            message:
+                'EMERGENCY: Force wipe local data? This skips Google Drive and only clears this device.',
+            confirmLabel: 'Wipe Local Device'
+        });
+    }
+
+    handleDeleteAccount(id: string): void {
+        this.pendingConfirmation.set({
+            action: MaintenanceConfirmAction.DeleteAccount,
+            title: 'Soft Delete Account',
+            message: 'Soft delete this account from the local database?',
+            confirmLabel: 'Soft Delete',
+            targetId: id
+        });
+    }
+
+    handleDeletePayee(id: string): void {
+        this.pendingConfirmation.set({
+            action: MaintenanceConfirmAction.DeletePayee,
+            title: 'Delete Payee',
+            message: 'Mark this payee as deleted?',
+            confirmLabel: 'Delete Payee',
+            targetId: id
+        });
+    }
+
+    handleDeleteCategory(id: string): void {
+        this.pendingConfirmation.set({
+            action: MaintenanceConfirmAction.DeleteCategory,
+            title: 'Delete Category',
+            message: 'Mark this category as deleted?',
+            confirmLabel: 'Delete Category',
+            targetId: id
+        });
+    }
+
+    cancelPendingAction(): void {
+        this.pendingConfirmation.set(null);
+    }
+
+    async confirmPendingAction(): Promise<void> {
+        const pending = this.pendingConfirmation();
+        if (!pending) return;
+
+        this.pendingConfirmation.set(null);
+
+        switch (pending.action) {
+            case MaintenanceConfirmAction.FactoryReset:
+                await this.executeFactoryReset();
+                break;
+            case MaintenanceConfirmAction.ForceWipeLocal:
+                await this.executeForceWipeLocal();
+                break;
+            case MaintenanceConfirmAction.DeleteAccount:
+                if (pending.targetId) {
+                    this.storage.softDeleteAccount(pending.targetId);
+                    await this.ledgerStore.initialize();
+                }
+                break;
+            case MaintenanceConfirmAction.DeletePayee:
+                if (pending.targetId) {
+                    this.storage.deletePayee(pending.targetId);
+                    await this.ledgerStore.initialize();
+                }
+                break;
+            case MaintenanceConfirmAction.DeleteCategory:
+                if (pending.targetId) {
+                    this.storage.deleteCategory(pending.targetId);
+                    await this.ledgerStore.initialize();
+                }
+                break;
+        }
+    }
+
+    refreshStore(): void {
+        void this.ledgerStore.initialize();
+    }
+
+    private async executeFactoryReset(): Promise<void> {
         this.isResetting.set(true);
         this.resetSuccess.set(null);
         let cloudWipeFailed = false;
@@ -121,15 +223,7 @@ export class DevMaintenanceComponent {
         }
     }
 
-    async handleForceWipeLocal(): Promise<void> {
-        if (
-            !confirm(
-                'EMERGENCY: Force wipe local data? This skips Google Drive and only clears this device.'
-            )
-        ) {
-            return;
-        }
-
+    private async executeForceWipeLocal(): Promise<void> {
         this.isResetting.set(true);
         try {
             await this.storage.clearLocalSnapshot();
@@ -142,28 +236,4 @@ export class DevMaintenanceComponent {
             this.isResetting.set(false);
         }
     }
-
-    async handleDeleteAccount(id: string): Promise<void> {
-        if (!confirm('Soft delete this account?')) return;
-        this.storage.softDeleteAccount(id);
-        await this.ledgerStore.initialize();
-    }
-
-    async handleDeletePayee(id: string): Promise<void> {
-        if (!confirm('Mark this payee as deleted?')) return;
-        this.storage.deletePayee(id);
-        await this.ledgerStore.initialize();
-    }
-
-    async handleDeleteCategory(id: string): Promise<void> {
-        if (!confirm('Mark this category as deleted?')) return;
-        this.storage.deleteCategory(id);
-        await this.ledgerStore.initialize();
-    }
-
-    refreshStore(): void {
-        this.ledgerStore.initialize();
-    }
-
-    // Lucide Icons
 }

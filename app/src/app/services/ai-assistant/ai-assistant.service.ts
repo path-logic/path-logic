@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Money } from '@core';
 import { GeminiService } from '../gemini/gemini.service';
 import { LedgerStore } from '../ledger-store/ledger.store';
+import { LlmProvider } from '../llm/llm.service';
 
 export interface IMessage {
     sender: 'user' | 'assistant';
@@ -106,18 +107,35 @@ Instruction & Presentation Guidelines:
                 { sender: 'assistant', text: reply.trim(), timestamp: new Date() }
             ]);
         } catch (err: unknown) {
-            console.error('Failed to get Gemini response:', err);
+            const providerLabel = this.getActiveProviderLabel();
+            console.error(`Failed to get ${providerLabel} response:`, err);
             const errMsg = err instanceof Error ? err.message : 'Unknown error';
             this.messages.update(msgs => [
                 ...msgs,
                 {
                     sender: 'assistant',
-                    text: `Sorry, I encountered an error communicating with Gemini: ${errMsg}. Please ensure your API key in Settings is valid.`,
+                    text: `Sorry, I encountered an error communicating with ${providerLabel}: ${errMsg}. Please ensure your API key in Settings is valid.`,
                     timestamp: new Date()
                 }
             ]);
         } finally {
             this.isSending.set(false);
+        }
+    }
+
+    private getActiveProviderLabel(): string {
+        if (typeof this.geminiService.selectedProvider !== 'function') {
+            return 'the AI Assistant';
+        }
+        switch (this.geminiService.selectedProvider()) {
+            case LlmProvider.Anthropic:
+                return 'Anthropic Claude';
+            case LlmProvider.OpenAI:
+                return 'OpenAI';
+            case LlmProvider.Gemini:
+                return 'Google Gemini';
+            default:
+                return 'the AI Assistant';
         }
     }
 

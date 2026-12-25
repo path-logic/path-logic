@@ -448,4 +448,44 @@
             </div>
         </div>
     </div>
+
+    <p-dialog
+        [visible]="pendingConfirmation() !== null"
+        (visibleChange)="!$event && cancelPendingAction()"
+        [modal]="true"
+        [closable]="true"
+        [draggable]="false"
+        [resizable]="false"
+        [header]="pendingConfirmation()?.title ?? 'Confirm Action'"
+        [style]="{ width: '28rem', maxWidth: '92vw' }"
+    >
+        @if (pendingConfirmation(); as pending) {
+            <div class="space-y-4">
+                <div class="flex items-start gap-3">
+                    <i
+                        class="pi pi-exclamation-triangle text-lg text-red-500 mt-0.5 shrink-0"
+                        aria-hidden="true"
+                    ></i>
+                    <p class="text-xs text-surface-700 leading-relaxed">{{ pending.message }}</p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-surface-200">
+                    <button
+                        type="button"
+                        (click)="cancelPendingAction()"
+                        class="px-4 py-2 rounded border border-surface-300 bg-surface-0 text-surface-700 hover:bg-surface-100 text-[10px] font-black uppercase tracking-widest transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        (click)="confirmPendingAction()"
+                        class="px-4 py-2 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-widest transition-colors"
+                    >
+                        {{ pending.confirmLabel }}
+                    </button>
+                </div>
+            </div>
+        }
+    </p-dialog>
 </shell>

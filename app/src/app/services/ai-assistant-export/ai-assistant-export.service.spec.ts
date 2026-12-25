@@ -89,4 +89,23 @@ describe('AiAssistantExportService', () => {
         expect(html).toContain('<p>Analysis text</p>');
         expect(html).toContain('@media print');
     });
+
+    it('escapes HTML in title and subtitle and sanitizes malicious scripts in contentHtml', () => {
+        const html = service.buildPrintDocumentHtml({
+            title: '</title><script>alert("title-xss")</script>',
+            subtitle: '<img src=x onerror="alert(2)">',
+            contentHtml:
+                '<p>Safe summary</p><script>alert("body-xss")</script><img src="x" onerror="alert(3)">'
+        });
+
+        expect(html).not.toContain('<script>alert("title-xss")</script>');
+        expect(html).not.toContain('<script>alert("body-xss")</script>');
+        expect(html).not.toContain('onerror="alert(2)"');
+        expect(html).not.toContain('onerror="alert(3)"');
+        expect(html).toContain(
+            '&lt;/title&gt;&lt;script&gt;alert(&quot;title-xss&quot;)&lt;/script&gt;'
+        );
+        expect(html).toContain('&lt;img src=x onerror=&quot;alert(2)&quot;&gt;');
+        expect(html).toContain('<p>Safe summary</p>');
+    });
 });
