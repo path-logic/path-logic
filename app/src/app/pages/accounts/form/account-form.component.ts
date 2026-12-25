@@ -4,10 +4,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     inject,
     signal,
     viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import type { IAccount, ISODateString } from '@core';
@@ -18,7 +20,11 @@ import { LoanDetailsFormComponent } from '../../../components/onboarding/loan-de
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
 import { PostHogService } from '../../../services/posthog/posthog.service';
 
-type WizardStep = 'select-type' | 'enter-details' | 'creating';
+export enum AccountFormStep {
+    SelectType = 'select-type',
+    EnterDetails = 'enter-details',
+    Creating = 'creating'
+}
 
 interface IAccountTypeOption {
     type: AccountType;
@@ -85,13 +91,14 @@ const LOAN_TYPES: Array<IAccountTypeOption> = [
 export class AccountFormComponent implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly ledgerStore = inject(LedgerStore);
     private readonly posthogService = inject(PostHogService);
 
     readonly loanFormRef = viewChild(LoanDetailsFormComponent);
 
     // Form signals
-    readonly step = signal<WizardStep>('select-type');
+    readonly step = signal<AccountFormStep>(AccountFormStep.SelectType);
     readonly selectedType = signal<AccountType | null>(null);
     readonly showLoans = signal<boolean>(false);
     readonly accountName = signal<string>('');
@@ -115,7 +122,7 @@ export class AccountFormComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        this.route.queryParams.subscribe(params => {
+        this.route.queryParams?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
             if (params['type'] && Object.values(AccountType).includes(params['type'])) {
                 this.handleTypeSelect(params['type'] as AccountType);
             }
@@ -124,7 +131,7 @@ export class AccountFormComponent implements OnInit {
 
     handleTypeSelect(type: AccountType): void {
         this.selectedType.set(type);
-        this.step.set('enter-details');
+        this.step.set(AccountFormStep.EnterDetails);
         this.error.set(null);
 
         const defaultNames: Record<string, string> = {
@@ -140,8 +147,8 @@ export class AccountFormComponent implements OnInit {
     }
 
     handleBack(): void {
-        if (this.step() === 'enter-details') {
-            this.step.set('select-type');
+        if (this.step() === AccountFormStep.EnterDetails) {
+            this.step.set(AccountFormStep.SelectType);
             this.error.set(null);
         } else {
             this.handleCancel();
@@ -167,7 +174,7 @@ export class AccountFormComponent implements OnInit {
         const type = this.selectedType();
         if (!type) {
             this.error.set('Account type is required');
-            this.step.set('select-type');
+            this.step.set(AccountFormStep.SelectType);
             return;
         }
 
@@ -176,7 +183,8 @@ export class AccountFormComponent implements OnInit {
 
         try {
             const now = new Date().toISOString() as ISODateString;
-            let val = parseFloat(this.initialBalance() || '0');
+            const parsedVal = parseFloat(this.initialBalance() || '0');
+            let val = Number.isNaN(parsedVal) ? 0 : parsedVal;
 
             if (type === AccountType.Credit) {
                 val = -Math.abs(val);
@@ -191,6 +199,7 @@ export class AccountFormComponent implements OnInit {
                 name: trimmedName,
                 type: type,
                 institutionName: this.institutionName().trim(),
+                openingBalance: balanceCents,
                 clearedBalance: balanceCents,
                 pendingBalance: balanceCents,
                 isActive: true,

@@ -1,4 +1,4 @@
-<form [formGroup]="accountForm" (submit)="handleSubmit()" class="space-y-6">
+<form [formGroup]="accountForm" (ngSubmit)="handleSubmit()" class="space-y-6">
     @if (error()) {
         <div
             class="bg-red-500/10 border border-destructive/20 text-red-500 text-[11px] p-3 rounded-sm flex items-start gap-2 uppercase font-bold animate-in fade-in slide-in-from-top-1"
@@ -483,10 +483,7 @@
                             formControlName="escrowIncluded"
                             class="w-4 h-4 border-surface-200 rounded-sm focus:ring-primary"
                         />
-                        <label
-                            htmlFor="escrow"
-                            class="text-[10px] uppercase font-bold cursor-pointer"
-                        >
+                        <label for="escrow" class="text-[10px] uppercase font-bold cursor-pointer">
                             Include Escrow
                         </label>
                     </div>
@@ -613,7 +610,7 @@
                             class="w-4 h-4 border-surface-200 rounded-sm focus:ring-primary"
                         />
                         <label
-                            htmlFor="loan-secured"
+                            for="loan-secured"
                             class="text-[10px] uppercase font-bold cursor-pointer"
                         >
                             Secured Loan

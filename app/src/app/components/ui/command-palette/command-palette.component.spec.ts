@@ -39,7 +39,9 @@ describe('CommandPaletteComponent', () => {
                 }
             ])
         };
-        userSettingsStore = { getSetting: vi.fn().mockReturnValue('valid-key') };
+        userSettingsStore = {
+            getSetting: vi.fn((key: string) => (key === 'aiApiKey' ? 'valid-key' : undefined))
+        };
         aiAssistantService = {
             open: vi.fn(),
             sendMessage: vi.fn().mockResolvedValue(undefined)
@@ -111,15 +113,58 @@ describe('CommandPaletteComponent', () => {
         expect(component.selectedIndex()).toBe(0);
     });
 
-    it('should execute selected action on Enter', () => {
+    it('should execute selected action on Enter and navigate Dashboard to /', () => {
         component.open();
         fixture.detectChanges();
 
         const enterEvent = new KeyboardEvent('keydown', { key: 'Enter' });
         component.handleGlobalKeydown(enterEvent);
 
-        expect(router.navigateByUrl).toHaveBeenCalledWith('/dashboard');
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/');
         expect(component.isOpen()).toBe(false);
+    });
+
+    it('should check aiApiKey, geminiApiKey, anthropicApiKey, or openaiApiKey instead of legacy apiKey', () => {
+        userSettingsStore.getSetting.mockImplementation((key: string) =>
+            key === 'apiKey' ? 'legacy-ignored' : undefined
+        );
+        // Recreate fixture so computed reads fresh mock
+        const freshFixture = TestBed.createComponent(CommandPaletteComponent);
+        const freshComp = freshFixture.componentInstance;
+        expect(freshComp.hasAiKey()).toBe(false);
+
+        userSettingsStore.getSetting.mockImplementation((key: string) =>
+            key === 'anthropicApiKey' ? 'sk-ant-123' : undefined
+        );
+        const anthropicFixture = TestBed.createComponent(CommandPaletteComponent);
+        expect(anthropicFixture.componentInstance.hasAiKey()).toBe(true);
+    });
+
+    it('should reset selectedIndex to 0 when search query changes', () => {
+        component.open();
+        fixture.detectChanges();
+
+        component.handleGlobalKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        component.handleGlobalKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        expect(component.selectedIndex()).toBe(2);
+
+        component.search.set('Payee');
+        fixture.detectChanges();
+        expect(component.selectedIndex()).toBe(0);
+    });
+
+    it('should omit dead /reports command and deep-link quick actions', () => {
+        const commands = component.allCommands();
+        expect(commands.some(c => c.id === 'nav-reports')).toBe(false);
+
+        commands.find(c => c.id === 'act-new-account')?.action();
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/accounts?openDialog=true');
+
+        commands.find(c => c.id === 'act-new-recurring')?.action();
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/recurring/new');
+
+        commands.find(c => c.id === 'act-import')?.action();
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/accounts?action=import');
     });
 
     it('should close on Escape', () => {

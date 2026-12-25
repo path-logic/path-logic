@@ -114,6 +114,17 @@ export const NewPayee: Story = {
         await expect(notesInput).toBeInTheDocument();
         await userEvent.type(notesInput, 'Weekly groceries');
 
+        // Verify contact & address fields
+        const addressInput = canvas.getByLabelText(/Street Address/i);
+        await expect(addressInput).toBeInTheDocument();
+        await userEvent.type(addressInput, '4815 Mueller Blvd');
+
+        const cityInput = canvas.getByLabelText(/City/i);
+        await userEvent.type(cityInput, 'Austin');
+
+        const websiteInput = canvas.getByLabelText(/Website/i);
+        await userEvent.type(websiteInput, 'https://traderjoes.com');
+
         // Verify submit button is enabled
         const submitBtn = canvas.getByRole('button', { name: /Create Payee/i });
         await expect(submitBtn).toBeEnabled();

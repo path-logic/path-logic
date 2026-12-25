@@ -27,7 +27,11 @@ import { SyncService } from '../../../services/sync/sync.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UserSettingsStore } from '../../../services/user-settings-store/user-settings.store';
 import { SplitTransactionPageComponent } from './split-transaction-page.component';
-import { DarkMode, DefaultPaycheck } from './split-transaction-page.component.stories';
+import {
+    DarkMode,
+    DefaultPaycheck,
+    ZeroLineDeductionToggle
+} from './split-transaction-page.component.stories';
 
 describe('SplitTransactionPageComponent (Storybook Interaction Spec Wrapper)', () => {
     let fixture: ComponentFixture<SplitTransactionPageComponent>;
@@ -245,5 +249,11 @@ describe('SplitTransactionPageComponent (Storybook Interaction Spec Wrapper)', (
         fixture.detectChanges();
         expect(DarkMode).toBeDefined();
         expect(fixture.nativeElement.textContent).toContain('Split');
+    });
+
+    it('executes ZeroLineDeductionToggle story interaction test', async () => {
+        fixture.detectChanges();
+        await ZeroLineDeductionToggle.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.componentInstance.isSplitNegative(2)).toBe(true);
     });
 });

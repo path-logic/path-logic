@@ -336,4 +336,51 @@ describe('AccountEditFormComponent', () => {
         expect(component.isLoan()).toBe(true);
         expect(component.accountForm.get('propertyAddress')?.value).toBe('123 Elm Street');
     });
+
+    it('should allow editing and saving Cash or blank-institution accounts without requiring institutionName', async () => {
+        const cashAccount: IAccount = {
+            id: 'acc-cash-1',
+            name: 'Wallet Cash',
+            type: AccountType.Cash,
+            institutionName: '',
+            clearedBalance: 5000,
+            pendingBalance: 5000,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2024-01-01T00:00:00Z' as ISODateString,
+            updatedAt: '2024-01-01T00:00:00Z' as ISODateString
+        };
+
+        fixture.componentRef.setInput('accountData', cashAccount);
+        fixture.detectChanges();
+
+        expect(component.accountForm.valid).toBe(true);
+        component.accountForm.get('name')?.setValue('Updated Wallet Cash');
+
+        const submitSpy = vi.spyOn(component.submitted, 'emit');
+        await component.handleSubmit();
+
+        expect(submitSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'acc-cash-1',
+                name: 'Updated Wallet Cash',
+                institutionName: '',
+                type: AccountType.Cash
+            })
+        );
+    });
+
+    it('should format loan startDate as YYYY-MM-DD and avoid RangeError when startDate input is blank', async () => {
+        fixture.componentRef.setInput('accountData', mockAutoLoanAccount);
+        fixture.detectChanges();
+
+        component.accountForm.get('startDate')?.setValue('');
+        const submitSpy = vi.spyOn(component.submitted, 'emit');
+        await component.handleSubmit();
+
+        expect(component.error()).toBeNull();
+        expect(submitSpy).toHaveBeenCalledTimes(1);
+        const emitted = submitSpy.mock.calls[0]?.[0];
+        expect(emitted?.loanDetails?.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
 });

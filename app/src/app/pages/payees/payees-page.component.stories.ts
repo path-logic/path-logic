@@ -72,11 +72,26 @@ const mockDefaultPayees: Array<IPayee> = [
 
 const createMockLedgerStore = (payeesList: Array<IPayee> = mockDefaultPayees) => ({
     payees: signal<Array<IPayee>>(payeesList),
-    transactions: signal<Array<any>>([]),
+    transactions: signal<Array<any>>([
+        {
+            id: 'tx-ae-1',
+            accountId: 'acc-1',
+            payeeId: 'p-1',
+            payee: 'Austin Energy',
+            date: '2026-08-10',
+            memo: 'August Utility Bill',
+            totalAmount: -14520,
+            status: 'cleared',
+            splits: []
+        }
+    ]),
     schedules: signal<Array<any>>([]),
     recurringSchedules: signal<Array<any>>([]),
-    accounts: signal<Array<any>>([]),
-    categories: signal<Array<any>>([]),
+    accounts: signal<Array<any>>([{ id: 'acc-1', name: 'Main Checking' }]),
+    categories: signal<Array<any>>([
+        { id: 'cat-utilities', name: 'Utilities' },
+        { id: 'cat-coffee', name: 'Coffee & Dining' }
+    ]),
     isInitialized: signal<boolean>(true),
     isLoading: signal<boolean>(false),
     syncStatus: signal<string>('idle'),
@@ -86,7 +101,8 @@ const createMockLedgerStore = (payeesList: Array<IPayee> = mockDefaultPayees) =>
     mergeCount: signal<number>(0),
     mergePayees: fn(async () => ({ affectedTransactions: 1, affectedSchedules: 0 })),
     addPayee: fn(async () => {}),
-    updatePayee: fn(async () => {})
+    updatePayee: fn(async () => {}),
+    deletePayee: fn(async () => {})
 });
 
 const createMockAuthService = () => ({

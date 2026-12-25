@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     HostListener,
     inject,
@@ -49,9 +50,9 @@ export class SettingsPageComponent {
     readonly showExportDialog = signal<boolean>(false);
     readonly showImportDialog = signal<boolean>(false);
     readonly showExportManagerDialog = signal<boolean>(false);
-    readonly showMnyMigrationDialog = signal<boolean>(false);
     readonly mnyMigrationService = inject(MnyMigrationService);
     private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly themeService = inject(ThemeService);
     private readonly userSettingsStore = inject(UserSettingsStore);
     private readonly llmService = inject(LlmService);
@@ -198,6 +199,9 @@ export class SettingsPageComponent {
                 this.isMediumOrLarge.set(window.innerWidth >= 768);
             };
             window.addEventListener('resize', updateViewport, { passive: true });
+            this.destroyRef.onDestroy(() => {
+                window.removeEventListener('resize', updateViewport);
+            });
         }
 
         effect(() => {
@@ -339,7 +343,6 @@ export class SettingsPageComponent {
 
     openMnyMigration(): void {
         this.mnyMigrationService.open();
-        this.showMnyMigrationDialog.set(true);
         void this.router.navigate(['/settings/mny-migration']);
     }
 

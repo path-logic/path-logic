@@ -127,6 +127,11 @@ describe('SplitTransactionPageComponent', () => {
     };
 
     beforeEach(async () => {
+        mockLedgerStore.isInitialized.set(true);
+        mockLedgerStore.transactions.set([mockTransaction]);
+        mockLedgerStore.categories.set(mockCategories);
+        mockLedgerStore.updateTransaction.mockClear();
+
         await TestBed.configureTestingModule({
             imports: [SplitTransactionPageComponent],
             providers: [
@@ -220,5 +225,51 @@ describe('SplitTransactionPageComponent', () => {
             })
         );
         expect(navigateSpy).toHaveBeenCalledWith(['/accounts', 'acc-1']);
+    });
+
+    it('should reactively hydrate transaction and splits once LedgerStore initializes on cold reload', () => {
+        mockLedgerStore.isInitialized.set(false);
+        mockLedgerStore.transactions.set([]);
+
+        const coldFixture = TestBed.createComponent(SplitTransactionPageComponent);
+        const coldComponent = coldFixture.componentInstance;
+        coldFixture.detectChanges();
+
+        expect(coldComponent.totalAmount()).toBe(0);
+        expect(coldComponent.payeeName()).toBe('');
+
+        // Store finishes loading asynchronously
+        mockLedgerStore.transactions.set([mockTransaction]);
+        mockLedgerStore.isInitialized.set(true);
+        coldFixture.detectChanges();
+
+        expect(coldComponent.totalAmount()).toBe(200000);
+        expect(coldComponent.payeeName()).toBe('Acme Corp Payroll');
+        expect(coldComponent.splits().length).toBe(2);
+        expect(coldComponent.sumSplits()).toBe(200000);
+    });
+
+    it('should allow toggling sign on a $0.00 split line to negative deduction before typing amount', () => {
+        component.addSplit();
+        const zeroIdx = 2;
+        expect(component.splits()[zeroIdx]?.amount).toBe(0);
+        expect(component.isSplitNegative(zeroIdx)).toBe(false);
+
+        component.toggleSplitSign(zeroIdx);
+        expect(component.isSplitNegative(zeroIdx)).toBe(true);
+
+        component.onSplitAmountInputChange(zeroIdx, '50.00');
+        expect(component.splits()[zeroIdx]?.amount).toBe(-5000);
+    });
+
+    it('should preserve raw editable string while focused and format to .toFixed(2) on blur', () => {
+        component.onSplitAmountFocus(0);
+        component.onSplitAmountInputChange(0, '12.5');
+
+        expect(component.getSplitInputValue(0)).toBe('12.5');
+        expect(component.splits()[0]?.amount).toBe(1250);
+
+        component.onSplitAmountBlur(0);
+        expect(component.getSplitInputValue(0)).toBe('12.50');
     });
 });

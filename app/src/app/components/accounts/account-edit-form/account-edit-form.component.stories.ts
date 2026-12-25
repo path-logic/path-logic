@@ -119,6 +119,28 @@ export const AutoLoanEdit: Story = {
     }
 };
 
+export const CashAccountBlankInstitution: Story = {
+    args: {
+        accountData: {
+            id: 'acc-cash-1',
+            name: 'Petty Cash Wallet',
+            type: AccountType.Cash,
+            institutionName: '',
+            clearedBalance: 12000,
+            pendingBalance: 12000,
+            isActive: true,
+            deletedAt: null,
+            createdAt: '2024-01-01T00:00:00Z',
+            updatedAt: '2024-01-01T00:00:00Z'
+        }
+    },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const saveBtn = canvas.getByRole('button', { name: /save changes/i });
+        await expect(saveBtn).toBeEnabled();
+    }
+};
+
 export const InteractiveValidation: Story = {
     args: {
         accountData: MOCK_CHECKING_ACCOUNT

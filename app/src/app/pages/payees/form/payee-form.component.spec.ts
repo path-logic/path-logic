@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IPayee } from '../../../core/domain/types';
@@ -40,7 +40,10 @@ describe('PayeeFormComponent', () => {
         { id: 'cat-utilities', name: 'Utilities' }
     ];
 
+    let paramMapSubject: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
     beforeEach(async () => {
+        paramMapSubject = new BehaviorSubject(convertToParamMap({}));
         mockLedgerStore = {
             isInitialized: signal(true),
             syncStatus: signal('idle'),
@@ -75,7 +78,7 @@ describe('PayeeFormComponent', () => {
                 {
                     provide: ActivatedRoute,
                     useValue: {
-                        paramMap: of(convertToParamMap({})),
+                        paramMap: paramMapSubject.asObservable(),
                         queryParams: of({})
                     }
                 }
@@ -142,5 +145,62 @@ describe('PayeeFormComponent', () => {
     it('should cancel and navigate back to /payees', () => {
         component.handleCancel();
         expect(router.navigate).toHaveBeenCalledWith(['/payees']);
+    });
+
+    it('should persist contact and address fields when creating or updating a payee', async () => {
+        component.name.set('Austin Energy');
+        component.address.set('4815 Mueller Blvd');
+        component.city.set('Austin');
+        component.state.set('TX');
+        component.zipCode.set('78723');
+        component.phone.set('512-494-9400');
+        component.website.set('https://austinenergy.com');
+
+        await component.handleSave();
+
+        expect(mockLedgerStore.getOrCreatePayee).toHaveBeenCalledWith('Austin Energy');
+        expect(mockLedgerStore.updatePayee).toHaveBeenCalledWith(
+            expect.objectContaining({
+                address: '4815 Mueller Blvd',
+                city: 'Austin',
+                state: 'TX',
+                zipCode: '78723',
+                phone: '512-494-9400',
+                website: 'https://austinenergy.com'
+            })
+        );
+    });
+
+    it('should reactively load payee once LedgerStore populates payees on cold reload', () => {
+        mockLedgerStore.isInitialized.set(false);
+        mockLedgerStore.payees.set([]);
+        paramMapSubject.next(convertToParamMap({ id: 'payee-1' }));
+
+        const coldFixture = TestBed.createComponent(PayeeFormComponent);
+        const coldComp = coldFixture.componentInstance;
+        coldFixture.detectChanges();
+
+        expect(coldComp.payeeId()).toBe('payee-1');
+        expect(coldComp.name()).toBe('');
+
+        // Store initializes asynchronously
+        mockLedgerStore.payees.set([
+            {
+                ...mockPayees[0]!,
+                address: '500 N Lamar Blvd',
+                city: 'Austin',
+                state: 'TX',
+                zipCode: '78703',
+                phone: '512-555-0100',
+                website: 'https://target.com'
+            }
+        ]);
+        mockLedgerStore.isInitialized.set(true);
+        coldFixture.detectChanges();
+
+        expect(coldComp.name()).toBe('Target Store');
+        expect(coldComp.address()).toBe('500 N Lamar Blvd');
+        expect(coldComp.city()).toBe('Austin');
+        expect(coldComp.website()).toBe('https://target.com');
     });
 });

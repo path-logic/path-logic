@@ -48,7 +48,7 @@ const meta: Meta<CommandPaletteComponent> = {
                 {
                     provide: UserSettingsStore,
                     useValue: {
-                        getSetting: (key: string) => (key === 'apiKey' ? 'test-api-key' : null)
+                        getSetting: (key: string) => (key === 'aiApiKey' ? 'test-api-key' : null)
                     }
                 },
                 {

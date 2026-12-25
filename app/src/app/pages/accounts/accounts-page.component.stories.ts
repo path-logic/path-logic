@@ -9,7 +9,7 @@ import {
     type ISODateString
 } from '@core';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { AiAssistantService } from '../../services/ai-assistant/ai-assistant.service';
 import { AuthService } from '../../services/auth/auth.service';
@@ -302,5 +302,42 @@ export const GroupedAndStarredTwoColumn: Story = {
             '2-col'
         );
         await expect(canvas.getByTestId('accounts-grouped-by-type')).toBeInTheDocument();
+    }
+};
+
+export const TrashedOnlyAccessibleArchive: Story = {
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: LedgerStore,
+                    useValue: {
+                        ...mockStore,
+                        accounts: signal<Array<IAccount>>([]),
+                        trashedAccounts: signal<Array<IAccount>>([
+                            {
+                                id: 'acc-trash-1',
+                                name: 'Archived Checking',
+                                institutionName: 'Chase',
+                                type: AccountType.Checking,
+                                clearedBalance: 0 as Cents,
+                                pendingBalance: 0 as Cents,
+                                isActive: true,
+                                createdAt: '2026-01-01T00:00:00Z' as ISODateString,
+                                updatedAt: '2026-01-01T00:00:00Z' as ISODateString,
+                                deletedAt: '2026-03-01T00:00:00Z' as ISODateString
+                            }
+                        ])
+                    }
+                }
+            ]
+        })
+    ],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const archiveBtn = canvas.getByTestId('archived-accounts-toggle-btn');
+        await expect(archiveBtn).toBeInTheDocument();
+        await userEvent.click(archiveBtn);
+        await expect(canvas.getByText('Archived Checking')).toBeInTheDocument();
     }
 };

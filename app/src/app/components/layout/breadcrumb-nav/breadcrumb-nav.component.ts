@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import type { IAccount } from '@core';
+import type { IAccount, IPayee, IRecurringSchedule, ITransaction } from '@core';
 import { type MenuItem } from 'primeng/api';
 import { filter } from 'rxjs/operators';
 
@@ -31,13 +31,31 @@ export interface IBreadcrumbItem {
 const routeLabels: Record<string, string> = {
     accounts: 'Accounts',
     payees: 'Payees',
+    recurring: 'Recurring',
+    categories: 'Categories',
     settings: 'Settings',
     'style-guide': 'Style Guide',
+    'mny-migration': 'MS Money Migration',
     dev: 'Developer Tools',
     'sync-test': 'Sync Test',
+    'qif-test': 'QIF Test',
+    'mny-inspector': 'MNY Inspector',
+    maintenance: 'Maintenance',
     auth: 'Authentication',
-    info: 'Information'
+    info: 'Account Details',
+    new: 'New',
+    edit: 'Edit',
+    splits: 'Splits'
 };
+
+function isLikelyEntityId(segment: string): boolean {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment)) {
+        return true;
+    }
+    return /^(acc|tx|payee|p|sch|sched|schedule|cat|category|split|transfer)-[a-z0-9_-]+$/i.test(
+        segment
+    );
+}
 
 /**
  * Breadcrumb navigation component that dynamically resolves labels based on the current URL.
@@ -106,18 +124,50 @@ export class BreadcrumbNavComponent {
 
     /**
      * Subsequent breadcrumb items beyond the home/account segment.
+     * Avoids dead intermediate routes (/accounts/:id/transactions, /payees/:id, /recurring/:id)
+     * and resolves entity IDs/UUIDs to friendly names.
      */
     readonly remainingCrumbs = computed((): Array<IBreadcrumbItem> => {
         const segs: Array<string> = this.segments();
+        const accountId = this.currentAccountId();
 
-        if (this.currentAccountId()) {
+        if (accountId) {
             if (segs.length <= 2) return [];
+
+            // /accounts/:accountId/transactions/:transactionId/splits
+            if (segs[2] === 'transactions') {
+                const txId = segs[3];
+                const txs: Array<ITransaction> =
+                    typeof this.ledgerStore.transactions === 'function'
+                        ? this.ledgerStore.transactions()
+                        : [];
+                const matchedTx = txId ? txs.find(t => t.id === txId) : undefined;
+                const crumbs: Array<IBreadcrumbItem> = [];
+                if (matchedTx?.payee) {
+                    crumbs.push({
+                        label: matchedTx.payee,
+                        routerLink: `/accounts/${accountId}`
+                    });
+                }
+                if (segs[4] === 'splits' || txId) {
+                    crumbs.push({
+                        label: 'Splits',
+                        routerLink:
+                            txId && segs[4] === 'splits'
+                                ? `/accounts/${accountId}/transactions/${txId}/splits`
+                                : `/accounts/${accountId}`
+                    });
+                }
+                return crumbs;
+            }
+
             return segs.slice(2).map((segment: string, idx: number): IBreadcrumbItem => {
                 const absoluteIndex: number = idx + 2;
                 const routerLink: string = `/${segs.slice(0, absoluteIndex + 1).join('/')}`;
                 let label: string = routeLabels[segment] ?? segment;
                 if (segment === 'info') label = 'Account Details';
-                else if (segment === 'splits') label = 'Split Transaction';
+                else if (segment === 'splits') label = 'Splits';
+                else if (isLikelyEntityId(segment)) label = 'Details';
                 else if (label === segment)
                     label = segment.charAt(0).toUpperCase() + segment.slice(1);
                 return { label, routerLink };
@@ -125,11 +175,67 @@ export class BreadcrumbNavComponent {
         }
 
         if (segs.length < 2) return [];
+
+        // /payees/:id or /payees/:id/edit (note: /payees/:id has no standalone route)
+        if (segs[0] === 'payees' && segs[1] && segs[1] !== 'new') {
+            const payeeId = segs[1];
+            const payees: Array<IPayee> =
+                typeof (this.ledgerStore as { payees?: () => Array<IPayee> }).payees === 'function'
+                    ? (this.ledgerStore as { payees: () => Array<IPayee> }).payees()
+                    : [];
+            const matchedPayee = payees.find(p => p.id === payeeId);
+            const editLink = `/payees/${payeeId}/edit`;
+            const crumbs: Array<IBreadcrumbItem> = [
+                {
+                    label: matchedPayee?.name || 'Payee',
+                    routerLink: editLink
+                }
+            ];
+            if (segs[2] === 'edit') {
+                crumbs.push({
+                    label: 'Edit',
+                    routerLink: editLink
+                });
+            }
+            return crumbs;
+        }
+
+        // /recurring/:id or /recurring/:id/edit (note: /recurring/:id has no standalone route)
+        if (segs[0] === 'recurring' && segs[1] && segs[1] !== 'new') {
+            const scheduleId = segs[1];
+            const schedules: Array<IRecurringSchedule> =
+                typeof (this.ledgerStore as { schedules?: () => Array<IRecurringSchedule> })
+                    .schedules === 'function'
+                    ? (
+                          this.ledgerStore as { schedules: () => Array<IRecurringSchedule> }
+                      ).schedules()
+                    : [];
+            const matchedSchedule = schedules.find(s => s.id === scheduleId);
+            const editLink = `/recurring/${scheduleId}/edit`;
+            const crumbs: Array<IBreadcrumbItem> = [
+                {
+                    label: matchedSchedule?.payee || 'Schedule',
+                    routerLink: editLink
+                }
+            ];
+            if (segs[2] === 'edit') {
+                crumbs.push({
+                    label: 'Edit',
+                    routerLink: editLink
+                });
+            }
+            return crumbs;
+        }
+
         return segs.slice(1).map((segment: string, idx: number): IBreadcrumbItem => {
             const absoluteIndex: number = idx + 1;
             const routerLink: string = `/${segs.slice(0, absoluteIndex + 1).join('/')}`;
             let label: string = routeLabels[segment] ?? segment;
-            if (label === segment) label = segment.charAt(0).toUpperCase() + segment.slice(1);
+            if (isLikelyEntityId(segment)) {
+                label = 'Details';
+            } else if (label === segment) {
+                label = segment.charAt(0).toUpperCase() + segment.slice(1);
+            }
             return { label, routerLink };
         });
     });

@@ -142,6 +142,9 @@ export class DashboardComponent {
     });
 
     readonly searchQuery = signal<string>('');
+    readonly normalizedSearchQuery = computed((): string =>
+        this.searchQuery().trim().toLowerCase()
+    );
     readonly isQuickEntryOpen = signal<boolean>(false);
     readonly quickEntryAccountId = signal<string | null>(null);
 
@@ -234,37 +237,66 @@ export class DashboardComponent {
     });
 
     /**
-     * 5 Most recent transactions.
+     * 5 Most recent transactions (filtered by quick search query when active).
      */
     readonly recentTransactions = computed((): Array<ITransaction> => {
-        return [...this.transactions()].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+        const query = this.normalizedSearchQuery();
+        const source = query
+            ? this.transactions().filter((tx: ITransaction): boolean => {
+                  const accountName = this.getAccountName(tx.accountId).toLowerCase();
+                  return (
+                      tx.payee.toLowerCase().includes(query) ||
+                      (tx.memo ? tx.memo.toLowerCase().includes(query) : false) ||
+                      accountName.includes(query)
+                  );
+              })
+            : this.transactions();
+        return [...source].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
     });
 
     /**
-     * 5 Upcoming recurring payments/incomes with originating account names.
+     * 5 Upcoming recurring payments/incomes with originating account names (filtered by quick search query when active).
      */
     readonly upcomingPayments = computed((): Array<IUpcomingItem> => {
-        return this.schedules()
-            .slice(0, 5)
-            .map(
-                (s: IRecurringSchedule): IUpcomingItem => ({
-                    id: s.id,
-                    name: s.payee,
-                    dueDate: s.nextDueDate || s.startDate,
-                    amount: s.amount,
-                    frequency: s.frequency,
-                    accountId: s.accountId,
-                    accountName: this.getAccountName(s.accountId)
-                })
-            );
+        const query = this.normalizedSearchQuery();
+        const mapped = this.schedules().map(
+            (s: IRecurringSchedule): IUpcomingItem => ({
+                id: s.id,
+                name: s.payee,
+                dueDate: s.nextDueDate || s.startDate,
+                amount: s.amount,
+                frequency: s.frequency,
+                accountId: s.accountId,
+                accountName: this.getAccountName(s.accountId)
+            })
+        );
+        const filtered = query
+            ? mapped.filter(
+                  (item: IUpcomingItem): boolean =>
+                      item.name.toLowerCase().includes(query) ||
+                      item.accountName.toLowerCase().includes(query) ||
+                      item.frequency.toLowerCase().includes(query)
+              )
+            : mapped;
+        return filtered.slice(0, 5);
     });
 
     /**
      * Open and active accounts sorted with starred accounts prioritized first,
-     * followed by funded active accounts.
+     * followed by funded active accounts (filtered by quick search query when active).
      */
     readonly primaryAccounts = computed((): Array<IAccount> => {
-        const active = this.activeAccounts();
+        const query = this.normalizedSearchQuery();
+        const active = query
+            ? this.activeAccounts().filter(
+                  (a: IAccount): boolean =>
+                      a.name.toLowerCase().includes(query) ||
+                      (a.institutionName
+                          ? a.institutionName.toLowerCase().includes(query)
+                          : false) ||
+                      a.type.toLowerCase().includes(query)
+              )
+            : this.activeAccounts();
         if (active.length === 0) return [];
 
         const starredIds = this.starredAccountIds();
@@ -413,7 +445,27 @@ export class DashboardComponent {
         this.quickEntryAccountId.set(null);
     }
 
+    clearSearch(): void {
+        this.searchQuery.set('');
+    }
+
+    handleQuickSearchEnter(): void {
+        const trimmed = this.searchQuery().trim();
+        this.searchQuery.set(trimmed);
+        if (
+            trimmed.length > 0 &&
+            this.primaryAccounts().length === 1 &&
+            this.recentTransactions().length === 0 &&
+            this.upcomingPayments().length === 0
+        ) {
+            const singleMatch = this.primaryAccounts()[0];
+            if (singleMatch) {
+                void this.router.navigate(['/accounts', singleMatch.id]);
+            }
+        }
+    }
+
     navigateToAddAccount(): void {
-        this.router.navigate(['/accounts'], { queryParams: { action: 'new' } });
+        void this.router.navigate(['/accounts'], { queryParams: { openDialog: 'true' } });
     }
 }

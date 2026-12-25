@@ -1,9 +1,9 @@
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AccountType, TransactionStatus } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../services/auth/auth.service';
 import { LedgerStore } from '../../services/ledger-store/ledger.store';
@@ -333,5 +333,41 @@ describe('DashboardComponent', () => {
         expect(text).toContain('No accounts connected');
         expect(text).toContain('No transactions recorded yet');
         expect(text).toContain('No scheduled bills due');
+    });
+
+    it('should navigate to /accounts?openDialog=true when navigateToAddAccount is called', () => {
+        const router = TestBed.inject(Router);
+        const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+        component.navigateToAddAccount();
+        expect(navSpy).toHaveBeenCalledWith(['/accounts'], {
+            queryParams: { openDialog: 'true' }
+        });
+    });
+
+    it('should filter dashboard accounts, recent transactions, and upcoming payments via Quick search', () => {
+        component.searchQuery.set('Marcus');
+        fixture.detectChanges();
+
+        expect(component.primaryAccounts().map(a => a.name)).toEqual(['Savings']);
+        expect(component.recentTransactions().length).toBe(0);
+        expect(component.upcomingPayments().length).toBe(0);
+
+        // Pressing Enter when a single account matches navigates to that account
+        const router = TestBed.inject(Router);
+        const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        component.handleQuickSearchEnter();
+        expect(navSpy).toHaveBeenCalledWith(['/accounts', 'acc-2']);
+
+        // Filter transactions
+        component.searchQuery.set('Rent');
+        fixture.detectChanges();
+        expect(component.recentTransactions().map(t => t.payee)).toEqual(['Rent']);
+
+        // Clear search restores all items
+        component.clearSearch();
+        fixture.detectChanges();
+        expect(component.primaryAccounts().length).toBe(2);
+        expect(component.recentTransactions().length).toBe(2);
     });
 });

@@ -88,6 +88,125 @@
                     </p>
                 </div>
 
+                <!-- Contact & Location Details -->
+                <div class="pt-2 border-t border-surface-100 space-y-4">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-surface-500">
+                        Location &amp; Contact Details
+                    </h2>
+
+                    <div class="space-y-2">
+                        <label
+                            for="payee-address-input"
+                            class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                        >
+                            Street Address
+                        </label>
+                        <input
+                            id="payee-address-input"
+                            type="text"
+                            [ngModel]="address()"
+                            (ngModelChange)="address.set($event)"
+                            name="address"
+                            placeholder="e.g. 123 Main St"
+                            class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                        />
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-2">
+                            <label
+                                for="payee-city-input"
+                                class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                            >
+                                City
+                            </label>
+                            <input
+                                id="payee-city-input"
+                                type="text"
+                                [ngModel]="city()"
+                                (ngModelChange)="city.set($event)"
+                                name="city"
+                                placeholder="Austin"
+                                class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                            />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label
+                                for="payee-state-input"
+                                class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                            >
+                                State
+                            </label>
+                            <input
+                                id="payee-state-input"
+                                type="text"
+                                [ngModel]="state()"
+                                (ngModelChange)="state.set($event)"
+                                name="state"
+                                placeholder="TX"
+                                class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                            />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label
+                                for="payee-zip-input"
+                                class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                            >
+                                ZIP Code
+                            </label>
+                            <input
+                                id="payee-zip-input"
+                                type="text"
+                                [ngModel]="zipCode()"
+                                (ngModelChange)="zipCode.set($event)"
+                                name="zipCode"
+                                placeholder="78701"
+                                class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-2">
+                            <label
+                                for="payee-phone-input"
+                                class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                            >
+                                Phone
+                            </label>
+                            <input
+                                id="payee-phone-input"
+                                type="tel"
+                                [ngModel]="phone()"
+                                (ngModelChange)="phone.set($event)"
+                                name="phone"
+                                placeholder="512-555-0199"
+                                class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                            />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label
+                                for="payee-website-input"
+                                class="block text-xs font-bold uppercase tracking-wider text-surface-700"
+                            >
+                                Website
+                            </label>
+                            <input
+                                id="payee-website-input"
+                                type="url"
+                                [ngModel]="website()"
+                                (ngModelChange)="website.set($event)"
+                                name="website"
+                                placeholder="https://example.com"
+                                class="block w-full px-4 py-3 bg-surface-0 border border-surface-200 rounded-xl text-sm font-medium text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-xs min-h-[48px]"
+                            />
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Auto-Categorization Rules & Notes -->
                 <div class="space-y-2">
                     <label

@@ -25,7 +25,12 @@ import { SyncService } from '../../services/sync/sync.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UserSettingsStore } from '../../services/user-settings-store/user-settings.store';
 import { AccountsPageComponent } from './accounts-page.component';
-import { Default, EmptyState, GroupedAndStarredTwoColumn } from './accounts-page.component.stories';
+import {
+    Default,
+    EmptyState,
+    GroupedAndStarredTwoColumn,
+    TrashedOnlyAccessibleArchive
+} from './accounts-page.component.stories';
 
 describe('AccountsPageComponent (Storybook Interaction Spec Wrapper)', () => {
     let fixture: ComponentFixture<AccountsPageComponent>;
@@ -217,6 +222,7 @@ describe('AccountsPageComponent (Storybook Interaction Spec Wrapper)', () => {
                 deletedAt: null
             }
         ]);
+        mockStore.trashedAccounts.set([]);
         mockStore.isInitialized.set(true);
         mockStore.isLoading.set(false);
 
@@ -292,5 +298,27 @@ describe('AccountsPageComponent (Storybook Interaction Spec Wrapper)', () => {
 
         await GroupedAndStarredTwoColumn.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(fixture.nativeElement.textContent).toContain('Starred Accounts');
+    });
+
+    it('executes TrashedOnlyAccessibleArchive story interaction test', async () => {
+        mockAccounts.set([]);
+        mockStore.trashedAccounts.set([
+            {
+                id: 'acc-trash-1',
+                name: 'Archived Checking',
+                institutionName: 'Chase',
+                type: AccountType.Checking,
+                clearedBalance: 0 as Cents,
+                pendingBalance: 0 as Cents,
+                isActive: true,
+                createdAt: '2026-01-01T00:00:00Z' as ISODateString,
+                updatedAt: '2026-01-01T00:00:00Z' as ISODateString,
+                deletedAt: '2026-03-01T00:00:00Z' as ISODateString
+            }
+        ]);
+        fixture.detectChanges();
+
+        await TrashedOnlyAccessibleArchive.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.nativeElement.textContent).toContain('Archived Checking');
     });
 });

@@ -4,12 +4,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     input,
     output,
     signal
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { FormGroup } from '@angular/forms';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -56,6 +58,7 @@ export interface IPromoRateFormItem {
 })
 export class AccountEditFormComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
+    private readonly destroyRef = inject(DestroyRef);
 
     // Inputs
     readonly accountData = input.required<IAccount>();
@@ -115,7 +118,7 @@ export class AccountEditFormComponent implements OnInit {
 
         this.accountForm = this.fb.group({
             name: [acc.name, [Validators.required]],
-            institutionName: [acc.institutionName, [Validators.required]],
+            institutionName: [acc.institutionName ?? ''],
             type: [acc.type, [Validators.required]],
             accountNumber: [acc.accountNumber ?? ''],
             notes: [acc.notes ?? ''],
@@ -169,11 +172,34 @@ export class AccountEditFormComponent implements OnInit {
             secured: [personal?.secured || false]
         });
 
-        this.accountForm.get('type')?.valueChanges.subscribe((newType: AccountType) => {
-            if (newType) {
-                this.selectedType.set(newType);
+        this.accountForm
+            .get('type')
+            ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((newType: AccountType) => {
+                if (newType) {
+                    this.selectedType.set(newType);
+                }
+            });
+    }
+
+    private formatIsoDateOnly(rawDate: unknown): ISODateString {
+        if (typeof rawDate === 'string') {
+            const trimmed = rawDate.trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+                return trimmed.slice(0, 10) as ISODateString;
             }
-        });
+            if (trimmed.length > 0) {
+                const parsed = new Date(trimmed);
+                if (!Number.isNaN(parsed.getTime())) {
+                    return parsed.toISOString().slice(0, 10) as ISODateString;
+                }
+            }
+        }
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}` as ISODateString;
     }
 
     private populateForm(acc: IAccount): void {
@@ -371,15 +397,16 @@ export class AccountEditFormComponent implements OnInit {
                     termMonths: parseInt(formValues.termMonths, 10),
                     monthlyPayment: paymentCents,
                     paymentDueDay: parseInt(formValues.paymentDueDay, 10) || 1,
-                    startDate: new Date(formValues.startDate).toISOString() as ISODateString,
+                    startDate: this.formatIsoDateOnly(formValues.startDate),
                     ...(!Number.isNaN(piDollars) && piDollars > 0
                         ? { principalAndInterestPayment: Math.round(piDollars * 100) }
                         : {}),
                     ...(formValues.isAdjustableRate ? { isAdjustableRate: true } : {}),
                     ...(formValues.nextRateAdjustmentDate
                         ? {
-                              nextRateAdjustmentDate:
-                                  formValues.nextRateAdjustmentDate as ISODateString
+                              nextRateAdjustmentDate: this.formatIsoDateOnly(
+                                  formValues.nextRateAdjustmentDate
+                              )
                           }
                         : {})
                 };
@@ -430,7 +457,7 @@ export class AccountEditFormComponent implements OnInit {
             const updatedAccount: IAccount = {
                 ...this.accountData(),
                 name: formValues.name.trim(),
-                institutionName: formValues.institutionName.trim(),
+                institutionName: (formValues.institutionName ?? '').trim(),
                 type: formValues.type,
                 isActive: formValues.isActive,
                 accountNumber: formValues.accountNumber?.trim() || null,

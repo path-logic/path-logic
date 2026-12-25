@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { AccountType, type IAccount } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/auth/auth.service';
 import { AccountAugmentationService } from '../../services/import-export/account-augmentation.service';
 import { LedgerStore } from '../../services/ledger-store/ledger.store';
@@ -31,9 +31,11 @@ describe('AccountsPageComponent', () => {
         }
     ]);
 
+    const mockTrashedAccounts = signal<Array<IAccount>>([]);
+
     const mockStore = {
         accounts: mockAccounts,
-        trashedAccounts: signal([]),
+        trashedAccounts: mockTrashedAccounts,
         transactions: signal([]),
         schedules: signal([]),
         payees: signal([]),
@@ -43,7 +45,11 @@ describe('AccountsPageComponent', () => {
         authError: signal(false),
         hasLocalFallback: signal(true),
         syncConflicts: signal([]),
-        mergeCount: signal(0)
+        mergeCount: signal(0),
+        removeAccount: vi.fn().mockResolvedValue(undefined),
+        restoreAccount: vi.fn().mockResolvedValue(undefined),
+        purgeAccount: vi.fn().mockResolvedValue(undefined),
+        emptyTrash: vi.fn().mockResolvedValue(undefined)
     };
 
     const mockUserSettings = {
@@ -98,6 +104,7 @@ describe('AccountsPageComponent', () => {
                 deletedAt: null
             }
         ]);
+        mockTrashedAccounts.set([]);
         mockUserSettings.primaryAccountId.set('acc-1');
         fixture.detectChanges();
     });
@@ -295,6 +302,7 @@ describe('AccountsPageComponent', () => {
                 deletedAt: null
             }
         ]);
+        mockTrashedAccounts.set([]);
         mockUserSettings.primaryAccountId.set('acc-1');
         fixture.detectChanges();
 
@@ -499,6 +507,7 @@ describe('AccountsPageComponent', () => {
                 deletedAt: null
             }
         ]);
+        mockTrashedAccounts.set([]);
         mockUserSettings.primaryAccountId.set('acc-1');
         fixture.detectChanges();
 
@@ -619,5 +628,95 @@ describe('AccountsPageComponent', () => {
         expect(drawerTelemetry).toBeTruthy();
         expect(drawerTelemetry.textContent).toContain('90d History + 30d Forecast');
         expect(drawerTelemetry.querySelector('svg')).toBeTruthy();
+    });
+
+    it('should keep Archived Accounts accessible and avoid WelcomeWizard trap when visiblePortfolioAccounts is empty', () => {
+        mockAccounts.set([]);
+        mockTrashedAccounts.set([
+            {
+                id: 'acc-trashed-1',
+                name: 'Archived Checking',
+                institutionName: 'Chase',
+                type: AccountType.Checking,
+                clearedBalance: 0,
+                pendingBalance: 0,
+                isActive: true,
+                createdAt: '2026-01-01',
+                updatedAt: '2026-01-01',
+                deletedAt: '2026-02-01'
+            }
+        ]);
+        fixture.detectChanges();
+
+        expect(component.isOnboarding()).toBe(false);
+        const archivedToggle = fixture.nativeElement.querySelector(
+            '[data-testid="archived-accounts-toggle-btn"]'
+        ) as HTMLButtonElement;
+        expect(archivedToggle).toBeTruthy();
+        expect(archivedToggle.textContent).toContain('Archived Accounts (1)');
+
+        archivedToggle.click();
+        fixture.detectChanges();
+        expect(component.isTrashOpen()).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain('Archived Checking');
+    });
+
+    it('should render Purge Account and Empty Trash confirmation dialogs and invoke store methods on confirm', async () => {
+        mockTrashedAccounts.set([
+            {
+                id: 'acc-trashed-1',
+                name: 'Archived Checking',
+                institutionName: 'Chase',
+                type: AccountType.Checking,
+                clearedBalance: 0,
+                pendingBalance: 0,
+                isActive: true,
+                createdAt: '2026-01-01',
+                updatedAt: '2026-01-01',
+                deletedAt: '2026-02-01'
+            }
+        ]);
+        component.setFilter('trash');
+        fixture.detectChanges();
+
+        // 1. Purge single account confirmation dialog
+        component.requestPurgeAccount('acc-trashed-1');
+        fixture.detectChanges();
+
+        const purgeDialog = fixture.nativeElement.querySelector(
+            '[data-testid="purge-account-confirm-dialog"]'
+        ) as HTMLElement;
+        expect(purgeDialog).toBeTruthy();
+        expect(purgeDialog.textContent).toContain('Permanently Delete Account?');
+
+        const confirmPurgeBtn = fixture.nativeElement.querySelector(
+            '[data-testid="confirm-purge-account-btn"]'
+        ) as HTMLButtonElement;
+        confirmPurgeBtn.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(mockStore.purgeAccount).toHaveBeenCalledWith('acc-trashed-1');
+        expect(component.isPurgeConfirmOpen()).toBe(false);
+
+        // 2. Empty trash confirmation dialog
+        component.requestEmptyTrash();
+        fixture.detectChanges();
+
+        const emptyTrashDialog = fixture.nativeElement.querySelector(
+            '[data-testid="empty-trash-confirm-dialog"]'
+        ) as HTMLElement;
+        expect(emptyTrashDialog).toBeTruthy();
+        expect(emptyTrashDialog.textContent).toContain('Empty Trash?');
+
+        const confirmEmptyBtn = fixture.nativeElement.querySelector(
+            '[data-testid="confirm-empty-trash-btn"]'
+        ) as HTMLButtonElement;
+        confirmEmptyBtn.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(mockStore.emptyTrash).toHaveBeenCalled();
+        expect(component.isEmptyTrashConfirmOpen()).toBe(false);
     });
 });

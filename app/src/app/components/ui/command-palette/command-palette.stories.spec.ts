@@ -60,7 +60,7 @@ describe('CommandPaletteComponent (Storybook Stories)', () => {
             accounts: signal<Array<IAccount>>(sampleAccounts)
         };
         mockUserSettingsStore = {
-            getSetting: vi.fn((key: string) => (key === 'apiKey' ? 'test-api-key' : null))
+            getSetting: vi.fn((key: string) => (key === 'aiApiKey' ? 'test-api-key' : null))
         };
         mockAiAssistantService = {
             open: vi.fn(),

@@ -2,10 +2,12 @@ import { CommonModule } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
-    HostListener,
     computed,
+    effect,
+    HostListener,
     inject,
     signal,
+    untracked,
     type WritableSignal
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -50,13 +52,25 @@ export class CommandPaletteComponent {
     readonly search = signal<string>('');
     readonly selectedIndex = signal<number>(0);
 
+    constructor() {
+        effect(() => {
+            this.search();
+            untracked(() => {
+                this.selectedIndex.set(0);
+            });
+        });
+    }
+
     get isOpen(): WritableSignal<boolean> {
         return this.commandPaletteService.isOpen;
     }
 
     readonly hasAiKey = computed<boolean>(() => {
-        const key = this.userSettingsStore.getSetting('apiKey');
-        return typeof key === 'string' && key.trim().length > 0;
+        const keyNames = ['aiApiKey', 'geminiApiKey', 'anthropicApiKey', 'openaiApiKey'] as const;
+        return keyNames.some(keyName => {
+            const key = this.userSettingsStore.getSetting(keyName);
+            return typeof key === 'string' && key.trim().length > 0;
+        });
     });
 
     readonly allCommands = computed<Array<ICommandItem>>(() => {
@@ -72,7 +86,7 @@ export class CommandPaletteComponent {
                 subtitle: 'Portfolio summary and cashflow projection',
                 category: CommandCategory.Navigation,
                 icon: 'pi pi-home',
-                action: () => this.navigate('/dashboard')
+                action: () => this.navigate('/')
             },
             {
                 id: 'nav-accounts',
@@ -97,14 +111,6 @@ export class CommandPaletteComponent {
                 category: CommandCategory.Navigation,
                 icon: 'pi pi-users',
                 action: () => this.navigate('/payees')
-            },
-            {
-                id: 'nav-reports',
-                title: 'Reports & Analytics',
-                subtitle: 'Spending trends, categorization & net worth',
-                category: CommandCategory.Navigation,
-                icon: 'pi pi-chart-line',
-                action: () => this.navigate('/reports')
             },
             {
                 id: 'nav-settings',
@@ -136,7 +142,7 @@ export class CommandPaletteComponent {
                 subtitle: 'Open account setup wizard',
                 category: CommandCategory.Actions,
                 icon: 'pi pi-plus-circle',
-                action: () => this.navigate('/accounts')
+                action: () => this.navigate('/accounts?openDialog=true')
             },
             {
                 id: 'act-new-recurring',
@@ -144,7 +150,7 @@ export class CommandPaletteComponent {
                 subtitle: 'Create a new automated recurring transaction',
                 category: CommandCategory.Actions,
                 icon: 'pi pi-replay',
-                action: () => this.navigate('/recurring')
+                action: () => this.navigate('/recurring/new')
             },
             {
                 id: 'act-import',
@@ -152,7 +158,7 @@ export class CommandPaletteComponent {
                 subtitle: 'Upload transaction data directly to ledger',
                 category: CommandCategory.Actions,
                 icon: 'pi pi-upload',
-                action: () => this.navigate('/accounts')
+                action: () => this.navigate('/accounts?action=import')
             }
         );
 

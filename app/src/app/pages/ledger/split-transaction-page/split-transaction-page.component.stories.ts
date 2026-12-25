@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import type { Cents, IAccount, ICategory, IPayee, ISODateString, ITransaction } from '@core';
 import { AccountType, TransactionStatus } from '@core';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { AuthService } from '../../../services/auth/auth.service';
 import { LedgerStore } from '../../../services/ledger-store/ledger.store';
@@ -149,6 +149,19 @@ export const DefaultPaycheck: Story = {
         const canvas = within(canvasElement);
         await expect(canvas.getAllByText(/Split/i)[0]).toBeInTheDocument();
         await expect(canvas.getByText(/Perfectly Balanced/i)).toBeInTheDocument();
+    }
+};
+
+export const ZeroLineDeductionToggle: Story = {
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const addBtn = canvas.getByRole('button', { name: /Add Split Line/i });
+        await userEvent.click(addBtn);
+
+        const toggleBtn = canvas.getByTestId('split-sign-toggle-2');
+        await expect(toggleBtn).toHaveTextContent('+ Income');
+        await userEvent.click(toggleBtn);
+        await expect(toggleBtn).toHaveTextContent('– Deduction');
     }
 };
 

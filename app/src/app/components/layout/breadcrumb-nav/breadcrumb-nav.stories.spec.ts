@@ -11,6 +11,7 @@ import { BreadcrumbNavComponent } from './breadcrumb-nav.component';
 import {
     MultipleAccountsDeepBreadcrumb,
     MultipleAccountsDropdown,
+    PayeeEditBreadcrumb,
     Root,
     SearchTriggerInteraction,
     SingleAccountDeepBreadcrumb,
@@ -83,7 +84,9 @@ describe('BreadcrumbNavComponent (Storybook Interaction Spec Wrapper)', () => {
 
     const mockLedgerStore = {
         accounts: accountsSignal,
-        transactions: transactionsSignal
+        transactions: transactionsSignal,
+        payees: signal([{ id: 'payee-100', name: 'Austin Energy' }]),
+        schedules: signal([{ id: 'sch-200', payee: 'Mortgage Autopay' }])
     };
 
     beforeEach(async () => {
@@ -174,5 +177,13 @@ describe('BreadcrumbNavComponent (Storybook Interaction Spec Wrapper)', () => {
 
         await SearchTriggerInteraction.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(mockOpenCommandPalette).toHaveBeenCalled();
+    });
+
+    it('executes PayeeEditBreadcrumb story interaction test', async () => {
+        vi.spyOn(router, 'url', 'get').mockReturnValue('/payees/payee-100/edit');
+        fixture.detectChanges();
+
+        await PayeeEditBreadcrumb.play?.({ canvasElement: fixture.nativeElement } as any);
+        expect(fixture.nativeElement.textContent).toContain('Austin Energy');
     });
 });
