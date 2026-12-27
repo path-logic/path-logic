@@ -8,15 +8,26 @@ interface IRemoteLogPayload {
     timestamp?: string;
 }
 
+const useAiPort: boolean = Boolean(process.env['AI_PORT_MODE'] || process.env['AGENT']);
+const fePort: string = process.env['PORT'] || (useAiPort ? '4608' : '4308');
+const bePort: string | undefined = process.env['BE_PORT'];
+
+interface IProxyEntry {
+    target: string;
+    secure: boolean;
+    changeOrigin?: boolean;
+    bypass?: (req: IncomingMessage, res: ServerResponse) => boolean | undefined;
+}
+
 /**
  * Dev Server Logging Proxy Configuration
  * Intercepts POST /api/log requests from the Angular app and writes them directly
  * to process.stdout or process.stderr so `npm run dev 2>&1 | tee ./tmp/path-logic.log`
  * captures all browser logs and exceptions in terminal output.
  */
-const PROXY_CONFIG = {
+const PROXY_CONFIG: Record<string, IProxyEntry> = {
     '/api/log': {
-        target: 'https://localhost:4200',
+        target: `https://localhost:${fePort}`,
         secure: false,
         bypass: (req: IncomingMessage, res: ServerResponse): boolean | undefined => {
             if (req.method === 'POST') {
@@ -62,5 +73,13 @@ const PROXY_CONFIG = {
         }
     }
 };
+
+if (bePort) {
+    PROXY_CONFIG['/api'] = {
+        target: `http://127.0.0.1:${bePort}`,
+        secure: false,
+        changeOrigin: true
+    };
+}
 
 export default PROXY_CONFIG;

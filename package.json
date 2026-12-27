@@ -7,7 +7,7 @@
         "e2e"
     ],
     "scripts": {
-        "dev": "ng serve",
+        "dev": "node -e \"const p = process.env.PORT || ((process.env.AI_PORT_MODE || process.env.AGENT) ? '4608' : '4308'); import('node:child_process').then(cp => cp.spawn('npx', ['ng', 'serve', '--port', p], { stdio: 'inherit' }).on('exit', c => process.exit(c ?? 0)))\"",
         "build": "ng build --configuration=production",
         "build-staging": "ng build --configuration=staging",
         "test": "ng test --watch=false",
@@ -17,9 +17,9 @@
         "typecheck": "tsc -p app/tsconfig.app.json --noEmit && tsc -p app/tsconfig.spec.json --noEmit && tsc -p e2e/tsconfig.json --noEmit",
         "e2e": "playwright test -c e2e/playwright.config.ts",
         "build-storybook": "compodoc -p app/tsconfig.app.json -e json -d app && storybook build -c app/.storybook -o dist/app/storybook",
-        "storybook": "compodoc -p app/tsconfig.app.json -e json -d app && storybook dev -p 6006 -c app/.storybook",
+        "storybook": "compodoc -p app/tsconfig.app.json -e json -d app && node -e \"const p = process.env.PORT || ((process.env.AI_PORT_MODE || process.env.AGENT) ? '4701' : '4401'); import('node:child_process').then(cp => cp.spawn('npx', ['storybook', 'dev', '-p', p, '-c', 'app/.storybook'], { stdio: 'inherit' }).on('exit', c => process.exit(c ?? 0)))\"",
         "test-storybook": "test-storybook --config-dir app/.storybook",
-        "prepare": "husky"
+        "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
     },
     "devDependencies": {
         "@angular-devkit/build-angular": "~21.0.0",
@@ -55,7 +55,6 @@
         "eslint-config-prettier": "^10.0.0",
         "eslint-plugin-playwright": "^1.6.2",
         "eslint-plugin-storybook": "10.4.6",
-        "husky": "^9.1.7",
         "jsdom": "^27.1.0",
         "lint-staged": "^16.4.0",
         "postcss": "^8.4.5",

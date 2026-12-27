@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+set -e
+
+npx --no-install lint-staged
+
+node scripts/verify-ports.mjs

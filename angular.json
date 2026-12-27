@@ -105,6 +105,7 @@
                 "serve": {
                     "builder": "@angular/build:dev-server",
                     "options": {
+                        "port": 4308,
                         "proxyConfig": "app/proxy.conf.ts",
                         "ssl": true,
                         "sslKey": "app/ssl/localhost.key",

@@ -1,0 +1,30 @@
+{
+    "project": "path-logic",
+    "apps": {
+        "frontend": {
+            "role": "frontend",
+            "port": 4308,
+            "aiPort": 4608,
+            "protocol": "https",
+            "host": "127.0.0.1",
+            "envVar": "PORT",
+            "backendEnvVar": "BE_PORT"
+        },
+        "storybook": {
+            "role": "storybook",
+            "port": 4401,
+            "aiPort": 4701,
+            "protocol": "http",
+            "host": "127.0.0.1",
+            "envVar": "PORT"
+        },
+        "e2e": {
+            "role": "e2e",
+            "port": 4500,
+            "aiPort": 4800,
+            "protocol": "https",
+            "host": "127.0.0.1",
+            "envVar": "PORT"
+        }
+    }
+}

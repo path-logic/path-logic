@@ -11,8 +11,10 @@ if (fs.existsSync(wslLibBlkid)) {
 // Disable SSL validation for local self-signed certificate pings
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
 
+const useAiPort = Boolean(process.env['AI_PORT_MODE'] || process.env['AGENT']);
+const e2ePort = process.env['PORT'] || (useAiPort ? '4800' : '4500');
 // For CI, you may want to set BASE_URL to the deployed application.
-const baseURL = process.env['BASE_URL'] || 'https://127.0.0.1:4201';
+const baseURL = process.env['BASE_URL'] || `https://127.0.0.1:${e2ePort}`;
 
 // Use extracted local Chrome when present (WSL2), otherwise fall back to Playwright's bundled Chromium
 const localChromePath = path.join(
@@ -50,8 +52,8 @@ const config: PlaywrightTestConfig = {
         trace: 'on-first-retry'
     },
     webServer: {
-        command: 'npx ng serve --configuration=e2e --port=4201 --host=127.0.0.1',
-        url: 'https://127.0.0.1:4201',
+        command: `npx ng serve --configuration=e2e --port=${e2ePort} --host=127.0.0.1`,
+        url: `https://127.0.0.1:${e2ePort}`,
         ignoreHTTPSErrors: true,
         reuseExistingServer: !process.env['CI'],
         timeout: 120_000, // Allow 2 min for Angular build + serve

@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help list-targets completion \
+.PHONY: help list-targets completion check-ports install-hooks \
 	install \
 	dev storybook \
 	build build-staging build-storybook \
@@ -51,6 +51,12 @@ completion: ## Output bash target completion script (eval "$(make -s completion)
 
 install: ## Install dependencies
 	npm ci --force
+
+install-hooks: ## Configure native Git hooks (.githooks/pre-commit)
+	git config core.hooksPath .githooks && chmod +x .githooks/pre-commit
+
+check-ports: ## Verify ports.json has no collisions or range violations
+	node scripts/verify-ports.mjs
 
 ##@ Development
 
