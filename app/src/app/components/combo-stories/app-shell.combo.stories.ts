@@ -18,7 +18,8 @@ import { HeaderComponent } from '../layout/header/header.component';
     imports: [HeaderComponent, FooterComponent, BreadcrumbNavComponent],
     template: `
         <div
-            class="h-screen bg-black text-white flex flex-col font-sans overflow-hidden antialiased selection:bg-primary/30"
+            data-theme="dark"
+            class="dark h-screen bg-black text-white flex flex-col font-sans overflow-hidden antialiased selection:bg-primary/30"
         >
             <!-- Header -->
             <header
@@ -79,6 +80,9 @@ const meta: Meta<ComboShellComponent> = {
     component: ComboShellComponent,
     parameters: {
         layout: 'fullscreen'
+    },
+    globals: {
+        theme: 'dark'
     },
     decorators: [
         applicationConfig({

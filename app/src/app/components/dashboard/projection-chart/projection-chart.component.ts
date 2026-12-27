@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { type IProjectionDataPoint, Money } from '@core';
+import type { ChartData, ChartOptions, TooltipItem } from 'chart.js';
 import { UIChart } from 'primeng/chart';
 
 /**
@@ -44,7 +45,7 @@ export class ProjectionChartComponent {
     /**
      * Data object for Chart.js.
      */
-    readonly chartData = computed(() => {
+    readonly chartData = computed((): ChartData<'line', Array<number>, string> => {
         const dataArr: Array<IProjectionDataPoint> = this.data();
         const labels = dataArr.map(d => d.date);
         const balances = dataArr.map(d => Money.centsToDollars(d.projectedBalance));
@@ -70,7 +71,7 @@ export class ProjectionChartComponent {
     /**
      * Options object for Chart.js.
      */
-    readonly chartOptions = computed(() => {
+    readonly chartOptions = computed((): ChartOptions<'line'> => {
         return {
             maintainAspectRatio: false,
             aspectRatio: 0.6,
@@ -85,8 +86,9 @@ export class ProjectionChartComponent {
                     titleFont: { size: 10, weight: 'bold' },
                     bodyFont: { size: 10 },
                     callbacks: {
-                        label: (context: { raw: number }): string => {
-                            return ` Balance: ${Money.formatCurrency(Money.dollarsToCents(context.raw))}`;
+                        label: (context: TooltipItem<'line'>): string => {
+                            const raw = typeof context.raw === 'number' ? context.raw : 0;
+                            return ` Balance: ${Money.formatCurrency(Money.dollarsToCents(raw))}`;
                         }
                     }
                 }

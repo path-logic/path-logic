@@ -26,7 +26,7 @@ describe('ConflictResolutionModalComponent (Storybook Stories)', () => {
         fixture.detectChanges();
 
         expect(Default).toBeDefined();
-        const header = document.querySelector('#conflict-modal-title');
+        const header = document.querySelector('.conflict-resolution-dialog h2');
         expect(header?.textContent).toContain('Sync Conflicts Detected');
     });
 
@@ -38,7 +38,7 @@ describe('ConflictResolutionModalComponent (Storybook Stories)', () => {
 
         await InteractiveResolution.play?.({ canvasElement: fixture.nativeElement } as any);
 
-        const header = document.querySelector('#conflict-modal-title');
+        const header = document.querySelector('.conflict-resolution-dialog h2');
         expect(header?.textContent).toContain('Sync Conflicts Detected');
     }, 15000);
 
@@ -50,7 +50,7 @@ describe('ConflictResolutionModalComponent (Storybook Stories)', () => {
 
         await BulkResolution.play?.({ canvasElement: fixture.nativeElement } as any);
 
-        const header = document.querySelector('#conflict-modal-title');
+        const header = document.querySelector('.conflict-resolution-dialog h2');
         expect(header?.textContent).toContain('Sync Conflicts Detected');
     }, 15000);
 });

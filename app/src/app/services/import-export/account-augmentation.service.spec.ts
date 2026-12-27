@@ -11,19 +11,20 @@ import {
 import type { IMnyParseResult } from '../../core/parsers/MNYParser';
 import { LedgerStore } from '../ledger-store/ledger.store';
 import {
+    ACCOUNT_AUGMENTATION_SQLITE_OPS,
     AccountAugmentationService,
     AccountHealthStatus,
     AugmentationReviewDecision,
     AugmentationWizardFlow
 } from './account-augmentation.service';
 
-vi.mock('../../lib/storage/SQLiteAdapter', () => ({
+const mockSqliteOps = {
     getDb: vi.fn().mockReturnValue(null),
     insertTransactions: vi.fn(),
     updateAccount: vi.fn(),
     getAllAccounts: vi.fn().mockReturnValue([]),
     getAllTransactions: vi.fn().mockReturnValue([])
-}));
+};
 
 describe('AccountAugmentationService', () => {
     let service: AccountAugmentationService;
@@ -98,7 +99,11 @@ describe('AccountAugmentationService', () => {
             localStorage.clear();
         }
         TestBed.configureTestingModule({
-            providers: [AccountAugmentationService, LedgerStore]
+            providers: [
+                AccountAugmentationService,
+                LedgerStore,
+                { provide: ACCOUNT_AUGMENTATION_SQLITE_OPS, useValue: mockSqliteOps }
+            ]
         });
         service = TestBed.inject(AccountAugmentationService);
     });

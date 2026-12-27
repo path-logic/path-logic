@@ -5,10 +5,10 @@
     [draggable]="false"
     [resizable]="false"
     styleClass="penny-dialog conflict-resolution-dialog mobile-bottom-sheet w-full sm:max-w-2xl"
-    ariaLabel="Sync Conflicts Detected"
+    header="Sync Conflicts Detected"
 >
     <!-- Header Template -->
-    <ng-template #header>
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-start gap-3 w-full">
             <div
                 class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0"
@@ -17,7 +17,7 @@
             </div>
             <div>
                 <h2
-                    id="conflict-modal-title"
+                    [id]="ariaLabelledBy"
                     class="text-base font-bold text-surface-900 leading-tight"
                 >
                     Sync Conflicts Detected

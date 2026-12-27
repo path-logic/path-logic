@@ -46,11 +46,12 @@
                 <button
                     pButton
                     type="button"
-                    label="Back to Settings"
-                    icon="pi pi-arrow-left"
                     class="p-button-outlined p-button-sm text-xs"
                     (click)="close()"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-arrow-left" aria-hidden="true"></i
+                    ><span pButtonLabel>Back to Settings</span>
+                </button>
             </div>
         </header>
 
@@ -108,8 +109,8 @@
                         [class.font-bold]="step() === 'unlock'"
                         [class.text-surface-600]="step() === 'drop'"
                         [class.dark:text-surface-400]="step() === 'drop'"
-                        [class.text-surface-400]="isUnlockSkipped()"
-                        [class.dark:text-surface-500]="isUnlockSkipped()"
+                        [class.text-surface-600]="isUnlockSkipped()"
+                        [class.dark:text-surface-300]="isUnlockSkipped()"
                         [class.text-surface-900]="
                             step() !== 'drop' && step() !== 'unlock' && !isUnlockSkipped()
                         "
@@ -126,7 +127,7 @@
                                 <i class="pi pi-angle-double-right text-[9px]"></i>
                             </span>
                             <span
-                                class="text-xs tracking-tight line-through opacity-75 whitespace-nowrap"
+                                class="text-xs tracking-tight line-through text-surface-600 dark:text-surface-300 whitespace-nowrap"
                                 >Unlock</span
                             >
                             <span
@@ -307,11 +308,12 @@
                             </div>
                             <button
                                 pButton
-                                label="Browse File System"
-                                icon="pi pi-folder-open"
                                 class="p-button-outlined p-button-sm text-xs mt-2"
                                 type="button"
-                            ></button>
+                            >
+                                <i pButtonIcon class="pi pi-folder-open" aria-hidden="true"></i
+                                ><span pButtonLabel>Browse File System</span>
+                            </button>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
@@ -370,11 +372,11 @@
                             >
                                 <i class="pi pi-key text-xl"></i>
                             </div>
-                            <h3
+                            <h2
                                 class="text-lg font-bold text-surface-900 dark:text-surface-100 m-0"
                             >
                                 Protected Database Detected
-                            </h3>
+                            </h2>
                             <p class="text-xs text-surface-500 dark:text-surface-400 m-0">
                                 This Microsoft Money database is encrypted with a master password or
                                 Windows Live ID.
@@ -453,18 +455,20 @@
                             <div class="flex items-center justify-end gap-2 pt-2">
                                 <button
                                     pButton
-                                    label="Choose Another File"
                                     class="p-button-text p-button-sm text-xs"
                                     (click)="migrationService.reset()"
-                                ></button>
+                                >
+                                    <span pButtonLabel>Choose Another File</span>
+                                </button>
                                 <button
                                     pButton
-                                    label="Unlock & Inspect"
-                                    icon="pi pi-unlock"
                                     class="p-button-primary p-button-sm text-xs"
                                     [loading]="isVerifyingPassword()"
                                     (click)="submitCredentials()"
-                                ></button>
+                                >
+                                    <i pButtonIcon class="pi pi-unlock" aria-hidden="true"></i
+                                    ><span pButtonLabel>Unlock & Inspect</span>
+                                </button>
                             </div>
 
                             <div class="min-h-[42px] flex items-center">
@@ -534,11 +538,12 @@
 
                             <button
                                 pButton
-                                label="Change File"
-                                icon="pi pi-sync"
                                 class="p-button-text p-button-sm text-xs"
                                 (click)="migrationService.reset()"
-                            ></button>
+                            >
+                                <i pButtonIcon class="pi pi-sync" aria-hidden="true"></i
+                                ><span pButtonLabel>Change File</span>
+                            </button>
                         </div>
 
                         <!-- Mode Cards -->
@@ -665,18 +670,19 @@
                         >
                             <button
                                 pButton
-                                label="Cancel"
                                 class="p-button-text p-button-sm text-xs"
                                 (click)="close()"
-                            ></button>
+                            >
+                                <span pButtonLabel>Cancel</span>
+                            </button>
                             <button
                                 pButton
-                                label="Review & Filter Domains"
-                                icon="pi pi-arrow-right"
-                                iconPos="right"
                                 class="p-button-primary p-button-sm text-xs"
                                 (click)="goToDomainSelection()"
-                            ></button>
+                            >
+                                <span pButtonLabel>Review & Filter Domains</span
+                                ><i pButtonIcon class="pi pi-arrow-right" aria-hidden="true"></i>
+                            </button>
                         </div>
                     </div>
                 }
@@ -916,7 +922,9 @@
                                             <tr>
                                                 <th
                                                     class="p-3 w-10 bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
-                                                ></th>
+                                                >
+                                                    <span class="sr-only">Select</span>
+                                                </th>
                                                 <th
                                                     class="p-3 font-bold bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
                                                 >
@@ -1056,6 +1064,10 @@
                                                             >
                                                                 <input
                                                                     type="checkbox"
+                                                                    [attr.aria-label]="
+                                                                        'Select account ' +
+                                                                        acct.name
+                                                                    "
                                                                     [checked]="
                                                                         isAccountSelected(
                                                                             acct.mnyAccountId
@@ -1395,7 +1407,9 @@
                                             <tr>
                                                 <th
                                                     class="p-3 w-10 bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
-                                                ></th>
+                                                >
+                                                    <span class="sr-only">Select</span>
+                                                </th>
                                                 <th
                                                     class="p-3 font-bold bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
                                                 >
@@ -1487,6 +1501,9 @@
                                                                 type="checkbox"
                                                                 [checked]="
                                                                     isCategorySelected(node.id)
+                                                                "
+                                                                [attr.aria-label]="
+                                                                    'Select category ' + node.id
                                                                 "
                                                                 (change)="
                                                                     toggleCategorySelection(node.id)
@@ -1748,7 +1765,9 @@
                                             <tr>
                                                 <th
                                                     class="p-3 w-10 bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
-                                                ></th>
+                                                >
+                                                    <span class="sr-only">Select</span>
+                                                </th>
                                                 <th
                                                     class="p-3 font-bold bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
                                                 >
@@ -1894,6 +1913,10 @@
                                                                             isPayeeSelected(
                                                                                 payee.mnyPayeeId
                                                                             )
+                                                                        "
+                                                                        [attr.aria-label]="
+                                                                            'Select payee ' +
+                                                                            payee.mnyPayeeId
                                                                         "
                                                                         (change)="
                                                                             togglePayeeSelection(
@@ -2116,6 +2139,10 @@
                                                                         payee.mnyPayeeId
                                                                     )
                                                                 "
+                                                                [attr.aria-label]="
+                                                                    'Select payee ' +
+                                                                    payee.mnyPayeeId
+                                                                "
                                                                 (change)="
                                                                     togglePayeeSelection(
                                                                         payee.mnyPayeeId,
@@ -2334,7 +2361,9 @@
                                             <tr>
                                                 <th
                                                     class="p-3 w-10 bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
-                                                ></th>
+                                                >
+                                                    <span class="sr-only">Select</span>
+                                                </th>
                                                 <th
                                                     class="p-3 font-bold bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800"
                                                 >
@@ -2392,6 +2421,10 @@
                                                                 isRecurringScheduleSelected(
                                                                     sched.mnyBillHeadId
                                                                 )
+                                                            "
+                                                            [attr.aria-label]="
+                                                                'Select recurring schedule ' +
+                                                                sched.mnyBillHeadId
                                                             "
                                                             (change)="
                                                                 toggleRecurringScheduleSelection(
@@ -2589,22 +2622,30 @@
                         >
                             <button
                                 pButton
-                                label="Back to Mode"
-                                icon="pi pi-arrow-left"
                                 class="p-button-text p-button-sm text-xs"
                                 (click)="goToModeSelection()"
-                            ></button>
+                            >
+                                <i pButtonIcon class="pi pi-arrow-left" aria-hidden="true"></i
+                                ><span pButtonLabel>Back to Mode</span>
+                            </button>
                             <button
                                 pButton
-                                [label]="
-                                    isMigrating() ? 'Migrating Records...' : 'Execute Migration'
-                                "
-                                [icon]="isMigrating() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
                                 [loading]="isMigrating()"
                                 class="p-button-primary p-button-sm text-xs font-bold"
                                 [disabled]="isMigrating() || selectedAccountsCount() === 0"
                                 (click)="startMigration()"
-                            ></button>
+                            >
+                                <i
+                                    pButtonIcon
+                                    [class]="
+                                        isMigrating() ? 'pi pi-spin pi-spinner' : 'pi pi-check'
+                                    "
+                                    aria-hidden="true"
+                                ></i
+                                ><span pButtonLabel>{{
+                                    isMigrating() ? 'Migrating Records...' : 'Execute Migration'
+                                }}</span>
+                            </button>
                         </div>
                     </div>
                 }
@@ -2622,11 +2663,11 @@
                         </div>
 
                         <div class="space-y-2">
-                            <h3
+                            <h2
                                 class="text-base sm:text-lg font-bold text-surface-900 dark:text-surface-100 m-0 whitespace-nowrap truncate"
                             >
                                 Migrating &amp; Reconciling Microsoft Money Ledger...
-                            </h3>
+                            </h2>
                             <div class="h-9 flex items-center justify-center">
                                 <div
                                     data-testid="migration-stage-caption-pill"
@@ -2677,11 +2718,12 @@
                                 >
                             </div>
                             <div class="h-2.5 w-full overflow-hidden rounded-full">
-                                <p-progressBar
+                                <p-progressbar
                                     [value]="progressPercent()"
                                     [showValue]="false"
+                                    aria-label="Migration progress"
                                     [style]="{ height: '10px' }"
-                                ></p-progressBar>
+                                ></p-progressbar>
                             </div>
 
                             <!-- Live AI Reconciliation & Merge Pipeline Steps -->
@@ -2876,11 +2918,12 @@
                             <button
                                 pButton
                                 type="button"
-                                label="Cancel Migration"
-                                icon="pi pi-times"
                                 class="p-button-outlined p-button-secondary p-button-sm text-xs font-semibold whitespace-nowrap"
                                 (click)="close()"
-                            ></button>
+                            >
+                                <i pButtonIcon class="pi pi-times" aria-hidden="true"></i
+                                ><span pButtonLabel>Cancel Migration</span>
+                            </button>
                         </div>
                     </div>
                 }
@@ -2900,12 +2943,12 @@
                             >
                                 <i class="pi pi-check-circle text-2xl font-bold"></i>
                             </div>
-                            <h3
+                            <h2
                                 id="migration-report-heading"
                                 class="text-lg font-bold text-surface-900 dark:text-surface-100 m-0"
                             >
                                 Migration Reconciled Successfully!
-                            </h3>
+                            </h2>
                             <p class="text-xs text-surface-700 dark:text-surface-300 m-0">
                                 Your Microsoft Money records have been committed to local SQLite
                                 storage with penny-perfect mathematical integrity.
@@ -3088,38 +3131,45 @@
                                 <button
                                     pButton
                                     type="button"
-                                    label="AI Account & Augmentation Summary"
-                                    icon="pi pi-sparkles"
                                     class="p-button-outlined p-button-sm text-xs font-semibold border border-primary-300 dark:border-primary-700 bg-primary-50/70 dark:bg-primary-950/50 text-primary-800 dark:text-primary-200 hover:bg-primary-100 dark:hover:bg-primary-900/60 px-3.5 py-2 rounded-lg"
                                     (click)="openAiNotificationSummary()"
-                                ></button>
+                                >
+                                    <i pButtonIcon class="pi pi-sparkles" aria-hidden="true"></i
+                                    ><span pButtonLabel>AI Account & Augmentation Summary</span>
+                                </button>
                                 <button
                                     pButton
                                     type="button"
                                     data-testid="open-forensic-inspector-btn"
-                                    label="MS Money Investigation Tool"
-                                    icon="pi pi-search"
                                     class="p-button-outlined p-button-sm text-xs font-semibold border border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 px-3 py-2 rounded-lg"
                                     (click)="openForensicInspector()"
-                                ></button>
+                                >
+                                    <i pButtonIcon class="pi pi-search" aria-hidden="true"></i
+                                    ><span pButtonLabel>MS Money Investigation Tool</span>
+                                </button>
                             </div>
                             <div class="flex items-center gap-3">
                                 <button
                                     pButton
                                     type="button"
-                                    label="Done"
                                     class="p-button-outlined p-button-sm text-xs font-semibold border border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 text-surface-800 dark:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 px-3.5 py-2 rounded-lg"
                                     (click)="close()"
-                                ></button>
+                                >
+                                    <span pButtonLabel>Done</span>
+                                </button>
                                 <button
                                     pButton
                                     type="button"
-                                    label="Go to Accounts Overview"
-                                    icon="pi pi-arrow-right"
-                                    iconPos="right"
                                     class="p-button-primary p-button-sm text-xs font-bold bg-primary-600 hover:bg-primary-700 text-white border border-primary-600 shadow-sm px-4 py-2 rounded-lg"
                                     (click)="navigateToOverview()"
-                                ></button>
+                                >
+                                    <span pButtonLabel>Go to Accounts Overview</span
+                                    ><i
+                                        pButtonIcon
+                                        class="pi pi-arrow-right"
+                                        aria-hidden="true"
+                                    ></i>
+                                </button>
                             </div>
                         </div>
                     </div>

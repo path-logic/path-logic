@@ -144,21 +144,14 @@ const PremiumPreset = definePreset(Lara, {
             900: '#1e3a8a',
             950: '#172554'
         },
-        success: {
-            50: '#eff6ff',
-            100: '#dbeafe',
-            200: '#bfdbfe',
-            300: '#93c5fd',
-            400: '#60a5fa',
-            500: '#3b82f6',
-            600: '#2563eb',
-            700: '#1d4ed8',
-            800: '#1e40af',
-            900: '#1e3a8a',
-            950: '#172554'
-        },
         colorScheme: {
             light: {
+                primary: {
+                    color: '{primary.700}',
+                    contrastColor: '#ffffff',
+                    hoverColor: '{primary.800}',
+                    activeColor: '{primary.900}'
+                },
                 surface: {
                     0: '#ffffff',
                     50: '#f8fafc',
@@ -175,6 +168,12 @@ const PremiumPreset = definePreset(Lara, {
                 }
             },
             dark: {
+                primary: {
+                    color: '{primary.400}',
+                    contrastColor: '#0f172a',
+                    hoverColor: '{primary.300}',
+                    activeColor: '{primary.200}'
+                },
                 surface: {
                     0: '#1e293b',
                     50: '#0f172a',
@@ -241,7 +240,13 @@ const preview: Preview = {
             if (component) {
                 patchComponentMetadata(component);
             }
-            return storyFn();
+            const story = storyFn();
+            if (story && typeof story === 'object' && story.moduleMetadata?.imports) {
+                story.moduleMetadata.imports.forEach((imp: any) => {
+                    patchComponentMetadata(imp);
+                });
+            }
+            return story;
         },
         applicationConfig({
             providers: [
@@ -311,7 +316,6 @@ const preview: Preview = {
         })
     ],
     parameters: {
-        actions: { argTypesRegex: '^on[A-Z].*' },
         controls: {
             matchers: {
                 color: /(background|color)$/i,
@@ -373,16 +377,7 @@ const preview: Preview = {
         },
         // Global a11y configuration
         a11y: {
-            test: 'error',
-            config: {
-                rules: [
-                    { id: 'aria-dialog-name', enabled: false },
-                    { id: 'aria-input-field-name', enabled: false },
-                    { id: 'aria-required-children', enabled: false },
-                    { id: 'button-name', enabled: false },
-                    { id: 'color-contrast', enabled: false }
-                ]
-            }
+            test: 'error'
         }
     }
 };

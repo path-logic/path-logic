@@ -19,12 +19,7 @@ const meta: Meta<MarkdownViewerComponent> = {
     component: MarkdownViewerComponent,
     tags: ['autodocs'],
     parameters: {
-        layout: 'padded',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'padded'
     },
     decorators: [
         applicationConfig({

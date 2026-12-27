@@ -73,7 +73,7 @@
                     >
                         Reconciliation Adjustment Entry Amount ($)
                     </label>
-                    <p-inputNumber
+                    <p-inputnumber
                         [ngModel]="
                             manualAdjustmentAmounts[acc.accountId] !== undefined
                                 ? manualAdjustmentAmounts[acc.accountId]
@@ -86,7 +86,7 @@
                         styleClass="w-full"
                         inputStyleClass="w-full font-mono text-sm bg-surface-0 dark:bg-surface-900 border border-surface-300 dark:border-surface-700 text-surface-900 dark:text-surface-0 rounded-sm px-3 py-2"
                         ariaLabel="Reconciliation Adjustment Amount"
-                    ></p-inputNumber>
+                    ></p-inputnumber>
                     <p class="text-[11px] text-surface-500 dark:text-surface-400">
                         Dropping corrupted records will insert an automated entry of this amount to
                         balance the ledger.
@@ -100,11 +100,12 @@
     <div class="pt-2 flex justify-end">
         <button
             pButton
-            label="Apply Reconciliation & Proceed to Import"
-            icon="pi pi-shield"
             class="p-button-warning font-bold"
             (click)="applyRecovery()"
             aria-label="Apply Reconciliation & Proceed to Import"
-        ></button>
+        >
+            <i pButtonIcon class="pi pi-shield" aria-hidden="true"></i
+            ><span pButtonLabel>Apply Reconciliation & Proceed to Import</span>
+        </button>
     </div>
 </div>

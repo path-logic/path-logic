@@ -106,7 +106,7 @@ describe('ConflictResolutionModalComponent', () => {
         expect(component.conflicts().length).toBe(2);
         expect(component.showModal()).toBe(true);
 
-        const title = document.querySelector('#conflict-modal-title');
+        const title = document.querySelector('.conflict-resolution-dialog h2');
         expect(title).toBeTruthy();
         expect(title?.textContent).toContain('Sync Conflicts Detected');
     });

@@ -12,7 +12,7 @@ import {
 } from '../../core/domain/types';
 import type { IMnyHeader, IMnyParseResult } from '../../core/parsers/MNYParser';
 import { LedgerStore } from '../ledger-store/ledger.store';
-import { MnyMigrationService } from './mny-migration.service';
+import { MNY_MIGRATION_SQLITE_OPS, MnyMigrationService } from './mny-migration.service';
 import {
     DEFAULT_MNY_MIGRATION_OPTIONS,
     MnyMigrationMode,
@@ -26,7 +26,7 @@ const mockExistingCategories: Array<ICategory> = [];
 const mockExistingPayees: Array<IPayee> = [];
 const mockExistingTransactions: Array<ITransaction> = [];
 
-vi.mock('../../lib/storage/SQLiteAdapter', () => ({
+const mockSqliteOps = {
     getDb: vi.fn(),
     initDatabase: vi.fn(),
     resetDatabase: vi.fn(),
@@ -47,8 +47,11 @@ vi.mock('../../lib/storage/SQLiteAdapter', () => ({
     getAllTransactions: vi.fn(() => [...mockExistingTransactions]),
     insertTransactions: vi.fn((txs: Array<ITransaction>) => {
         mockExistingTransactions.push(...txs);
-    })
-}));
+    }),
+    getAllRecurringSchedules: vi.fn(() => []),
+    insertRecurringSchedule: vi.fn(),
+    updateAccount: vi.fn()
+};
 
 describe('MnyMigrationService', () => {
     let service: MnyMigrationService;
@@ -98,7 +101,10 @@ describe('MnyMigrationService', () => {
         } as unknown as NgZone;
 
         TestBed.configureTestingModule({
-            providers: [{ provide: LedgerStore, useValue: mockLedgerStore }]
+            providers: [
+                { provide: LedgerStore, useValue: mockLedgerStore },
+                { provide: MNY_MIGRATION_SQLITE_OPS, useValue: mockSqliteOps }
+            ]
         });
 
         service = TestBed.runInInjectionContext(() => new MnyMigrationService());

@@ -6,8 +6,8 @@
     [draggable]="false"
     [resizable]="false"
     header="Export Data Backup"
+    closeAriaLabel="Close dialog"
     styleClass="w-full max-w-xl p-0 overflow-hidden path-logic-dialog"
-    ariaLabel="Export Data Backup"
     appendTo="body"
 >
     <form
@@ -99,11 +99,11 @@
                 <p class="text-xs font-mono text-primary font-semibold animate-pulse">
                     {{ statusMessage() }}
                 </p>
-                <p-progressBar
+                <p-progressbar
                     mode="indeterminate"
                     aria-hidden="true"
                     [style]="{ height: '6px' }"
-                ></p-progressBar>
+                ></p-progressbar>
             </div>
         } @else if (statusMessage()) {
             <div
@@ -139,28 +139,30 @@
         <local-qif-export-button [showAccountSelector]="true" />
     </div>
 
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
         <div class="flex items-center justify-end gap-3 w-full pt-2">
             <button
                 pButton
                 type="button"
-                label="Cancel"
                 class="p-button-outlined p-button-secondary border-surface-300 text-surface-700 dark:text-surface-200"
                 (click)="close()"
                 [disabled]="isProcessing()"
                 aria-label="Cancel Export"
-            ></button>
+            >
+                <span pButtonLabel>Cancel</span>
+            </button>
             <button
                 pButton
                 type="submit"
                 form="export-form"
-                label="Export Data Backup"
-                icon="pi pi-cloud-upload"
                 class="p-button-primary font-bold"
                 [disabled]="!isPassphraseValid() || isProcessing()"
                 [loading]="isProcessing()"
                 aria-label="Export Data Backup"
-            ></button>
+            >
+                <i pButtonIcon class="pi pi-cloud-upload" aria-hidden="true"></i
+                ><span pButtonLabel>Export Data Backup</span>
+            </button>
         </div>
     </ng-template>
 </p-dialog>

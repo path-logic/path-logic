@@ -29,8 +29,12 @@
                             "value": "max-age=31536000; includeSubDomains"
                         },
                         {
+                            "key": "Cross-Origin-Opener-Policy",
+                            "value": "same-origin-allow-popups"
+                        },
+                        {
                             "key": "Content-Security-Policy",
-                            "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://us.i.posthog.com https://us-assets.i.posthog.com https://bug-smasher-ce9fb.web.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com https://www.googleapis.com; font-src 'self' data:; connect-src 'self' https://www.googleapis.com https://apis.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://us.i.posthog.com https://us.posthog.com https://us-assets.i.posthog.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://bug-smasher-ce9fb.web.app; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+                            "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://us.i.posthog.com https://us-assets.i.posthog.com https://bug-smasher-ce9fb.web.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.googleusercontent.com https://www.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://www.googleapis.com https://apis.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://us.i.posthog.com https://us.posthog.com https://us-assets.i.posthog.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://bug-smasher-ce9fb.web.app https://storage.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
                         }
                     ]
                 },
@@ -90,12 +94,118 @@
         {
             "target": "storybook",
             "public": "dist/app/storybook",
-            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+            "headers": [
+                {
+                    "source": "**",
+                    "headers": [
+                        {
+                            "key": "X-Frame-Options",
+                            "value": "SAMEORIGIN"
+                        },
+                        {
+                            "key": "X-Content-Type-Options",
+                            "value": "nosniff"
+                        },
+                        {
+                            "key": "Referrer-Policy",
+                            "value": "strict-origin-when-cross-origin"
+                        },
+                        {
+                            "key": "Permissions-Policy",
+                            "value": "camera=(), microphone=(), geolocation=()"
+                        },
+                        {
+                            "key": "Strict-Transport-Security",
+                            "value": "max-age=31536000; includeSubDomains"
+                        },
+                        {
+                            "key": "Cross-Origin-Opener-Policy",
+                            "value": "same-origin-allow-popups"
+                        },
+                        {
+                            "key": "Content-Security-Policy",
+                            "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+                        }
+                    ]
+                },
+                {
+                    "source": "**/*.@(js|css|woff2|woff|ttf|svg|png|jpg|jpeg|webp|ico)",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "public, max-age=31536000, immutable"
+                        }
+                    ]
+                },
+                {
+                    "source": "/@(index.html|iframe.html|index.json|project.json)",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache, no-store, must-revalidate"
+                        }
+                    ]
+                }
+            ]
         },
         {
             "target": "storybook-staging",
             "public": "dist/app/storybook",
-            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+            "headers": [
+                {
+                    "source": "**",
+                    "headers": [
+                        {
+                            "key": "X-Frame-Options",
+                            "value": "SAMEORIGIN"
+                        },
+                        {
+                            "key": "X-Content-Type-Options",
+                            "value": "nosniff"
+                        },
+                        {
+                            "key": "Referrer-Policy",
+                            "value": "strict-origin-when-cross-origin"
+                        },
+                        {
+                            "key": "Permissions-Policy",
+                            "value": "camera=(), microphone=(), geolocation=()"
+                        },
+                        {
+                            "key": "Strict-Transport-Security",
+                            "value": "max-age=31536000; includeSubDomains"
+                        },
+                        {
+                            "key": "Cross-Origin-Opener-Policy",
+                            "value": "same-origin-allow-popups"
+                        },
+                        {
+                            "key": "Content-Security-Policy",
+                            "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+                        }
+                    ]
+                },
+                {
+                    "source": "**/*.@(js|css|woff2|woff|ttf|svg|png|jpg|jpeg|webp|ico)",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "public, max-age=31536000, immutable"
+                        }
+                    ]
+                },
+                {
+                    "source": "/@(index.html|iframe.html|index.json|project.json)",
+                    "headers": [
+                        {
+                            "key": "Cache-Control",
+                            "value": "no-cache, no-store, must-revalidate"
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }

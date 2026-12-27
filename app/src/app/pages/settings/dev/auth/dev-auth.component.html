@@ -14,9 +14,7 @@
                 <h1 class="text-xl font-black uppercase tracking-[0.2em] mb-2 text-primary">
                     Auth <span class="text-surface-800">Diagnostics</span>
                 </h1>
-                <p
-                    class="text-surface-500 text-[10px] uppercase font-bold tracking-[0.2em] opacity-60"
-                >
+                <p class="text-surface-500 text-[10px] uppercase font-bold tracking-[0.2em]">
                     Firebase Auth Flow Validation & Session State Simulation
                 </p>
             </div>
@@ -36,7 +34,7 @@
                     <div
                         class="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider"
                     >
-                        <span class="opacity-40">Auth Status:</span>
+                        <span class="">Auth Status:</span>
                         <span
                             [class]="
                                 'px-2 py-0.5 rounded ' +
@@ -51,7 +49,7 @@
                     <div
                         class="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider"
                     >
-                        <span class="opacity-40">Store Auth Error:</span>
+                        <span class="">Store Auth Error:</span>
                         <span [class]="authError() ? 'text-red-500' : 'text-emerald-800'">
                             {{ authError() ? 'RECONNECT_REQUIRED' : 'VALID' }}
                         </span>
@@ -71,6 +69,9 @@
                 </div>
 
                 <pre
+                    tabindex="0"
+                    role="region"
+                    aria-label="Token metadata JSON"
                     class="p-4 bg-surface-100/30 rounded text-[9px] font-mono max-h-[160px] overflow-auto border border-surface-200/10 text-surface-500"
                     >{{ sessionInfo() }}
                 </pre>
@@ -80,7 +81,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
             <!-- Action Suite -->
             <section class="space-y-4">
-                <h3 class="text-[10px] font-black uppercase tracking-widest opacity-40">Actions</h3>
+                <h3 class="text-[10px] font-black uppercase tracking-widest">Actions</h3>
                 <div
                     class="bg-surface-0 border border-surface-200 rounded-sm p-6 grid grid-cols-1 gap-4 shadow-sm"
                 >
@@ -119,11 +120,11 @@
 
             <!-- Documentation / Instructions -->
             <section class="space-y-4">
-                <h3 class="text-[10px] font-black uppercase tracking-widest opacity-40">
+                <h3 class="text-[10px] font-black uppercase tracking-widest">
                     Validation Procedure
                 </h3>
                 <div
-                    class="bg-surface-0 border border-surface-200 border-dashed rounded-sm p-6 bg-surface-100/10 opacity-60"
+                    class="bg-surface-0 border border-surface-200 border-dashed rounded-sm p-6 bg-surface-100/10"
                 >
                     <ul class="text-[10px] font-bold uppercase tracking-widest space-y-3">
                         <li class="flex items-start gap-3">

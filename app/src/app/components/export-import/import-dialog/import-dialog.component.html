@@ -7,8 +7,8 @@
     [draggable]="false"
     [resizable]="false"
     header="Restore Data Backup"
+    closeAriaLabel="Close dialog"
     styleClass="w-full max-w-2xl p-0 overflow-hidden path-logic-dialog"
-    ariaLabel="Restore Data Backup"
     appendTo="body"
 >
     <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto bg-surface-0 dark:bg-surface-950">
@@ -18,11 +18,11 @@
                 <p class="text-xs font-mono text-primary font-semibold animate-pulse">
                     {{ statusMessage() }}
                 </p>
-                <p-progressBar
+                <p-progressbar
                     mode="indeterminate"
                     aria-hidden="true"
                     [style]="{ height: '6px' }"
-                ></p-progressBar>
+                ></p-progressbar>
             </div>
         }
 
@@ -37,12 +37,13 @@
                     </p>
                     <button
                         pButton
-                        label="Scan Storage"
-                        icon="pi pi-refresh"
                         class="p-button-outlined p-button-sm border-surface-300 dark:border-surface-700 text-surface-800 dark:text-surface-200"
                         (click)="openAndScan()"
-                        aria-label="Scan backup storage for exports"
-                    ></button>
+                        aria-label="Scan Storage"
+                    >
+                        <i pButtonIcon class="pi pi-refresh" aria-hidden="true"></i
+                        ><span pButtonLabel>Scan Storage</span>
+                    </button>
                 </div>
 
                 @if (availableFolders().length === 0) {
@@ -78,12 +79,13 @@
                                 </div>
                                 <button
                                     pButton
-                                    label="Inspect & Import"
-                                    icon="pi pi-arrow-right"
                                     class="p-button-primary p-button-sm"
                                     (click)="selectFolder(folder)"
-                                    aria-label="Inspect & Import package"
-                                ></button>
+                                    aria-label="Inspect & Import"
+                                >
+                                    <i pButtonIcon class="pi pi-arrow-right" aria-hidden="true"></i
+                                    ><span pButtonLabel>Inspect & Import</span>
+                                </button>
                             </div>
                         }
                     </div>
@@ -145,8 +147,6 @@
                         </label>
                         <button
                             pButton
-                            label="Verify Package"
-                            icon="pi pi-shield"
                             class="p-button-outlined p-button-sm"
                             [loading]="isVerifying()"
                             [disabled]="
@@ -154,7 +154,10 @@
                             "
                             (click)="verifySelectedFolder()"
                             aria-label="Verify package decryption key and checksums"
-                        ></button>
+                        >
+                            <i pButtonIcon class="pi pi-shield" aria-hidden="true"></i
+                            ><span pButtonLabel>Verify Package</span>
+                        </button>
                     </div>
                     <p-password
                         inputId="import-passphrase"
@@ -290,14 +293,14 @@
                             class="text-[10px] font-bold uppercase tracking-widest text-surface-600 dark:text-surface-400"
                             >Account Ledgers to Import</span
                         >
-                        <p-selectButton
+                        <p-selectbutton
                             [options]="modeOptions"
                             [(ngModel)]="options.accountImportMode"
                             optionLabel="label"
                             optionValue="value"
                             styleClass="p-button-sm text-xs"
                             ariaLabel="Account Import Mode"
-                        ></p-selectButton>
+                        ></p-selectbutton>
                     </div>
 
                     <div class="space-y-2">
@@ -351,31 +354,30 @@
                     <p class="text-sm font-mono text-primary font-semibold animate-pulse">
                         {{ statusMessage() }}
                     </p>
-                    <p-progressBar
+                    <p-progressbar
                         mode="indeterminate"
                         aria-hidden="true"
                         [style]="{ height: '6px' }"
-                    ></p-progressBar>
+                    ></p-progressbar>
                 </div>
             </div>
         }
     </div>
 
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
         <div class="flex items-center justify-end gap-3 w-full pt-2">
             @if (step() === ImportDialogStep.Inspect) {
                 <button
                     pButton
-                    label="Back"
-                    icon="pi pi-chevron-left"
                     class="p-button-outlined p-button-secondary border-surface-300 text-surface-700 dark:text-surface-200"
                     (click)="step.set(ImportDialogStep.Scan)"
                     aria-label="Back to package selection"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-chevron-left" aria-hidden="true"></i
+                    ><span pButtonLabel>Back</span>
+                </button>
                 <button
                     pButton
-                    label="Execute Import"
-                    icon="pi pi-cloud-download"
                     class="p-button-primary font-bold"
                     (click)="executeImport()"
                     [disabled]="
@@ -385,17 +387,21 @@
                         passphrase().trim().length === 0
                     "
                     aria-label="Execute Import"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-cloud-download" aria-hidden="true"></i
+                    ><span pButtonLabel>Execute Import</span>
+                </button>
             } @else if (step() === ImportDialogStep.Importing) {
                 <!-- No footer buttons while importing process runs -->
             } @else {
                 <button
                     pButton
-                    label="Cancel"
                     class="p-button-outlined p-button-secondary border-surface-300 text-surface-700 dark:text-surface-200"
                     (click)="close()"
                     aria-label="Cancel Import"
-                ></button>
+                >
+                    <span pButtonLabel>Cancel</span>
+                </button>
             }
         </div>
     </ng-template>

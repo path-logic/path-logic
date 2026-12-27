@@ -46,12 +46,7 @@ const meta: Meta<DevIndexComponent> = {
     component: DevIndexComponent,
     includeStories: /^[A-Z]/,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({

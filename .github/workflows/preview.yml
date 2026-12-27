@@ -28,7 +28,7 @@ jobs:
                   node-version: 22
                   cache: npm
 
-            - run: npm ci --force
+            - run: npm ci
 
             # Build staging web app (never target production from PR previews)
             - run: npm run build-staging

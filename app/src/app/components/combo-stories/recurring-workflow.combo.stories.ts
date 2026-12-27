@@ -73,7 +73,7 @@ import { RecurringPaymentFormComponent } from '../recurring/recurring-form/recur
                     type="button"
                     data-testid="add-schedule-btn"
                     (click)="openNewSchedule()"
-                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors"
+                    class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors"
                 >
                     <i class="pi pi-plus text-xs"></i>
                     Add Schedule
@@ -127,7 +127,7 @@ import { RecurringPaymentFormComponent } from '../recurring/recurring-form/recur
                                         </span>
                                     } @else {
                                         <span
-                                            class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-white/40"
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-white/75"
                                         >
                                             Manual
                                         </span>
@@ -169,9 +169,9 @@ import { RecurringPaymentFormComponent } from '../recurring/recurring-form/recur
                             [attr.data-testid]="'tx-item-' + tx.id"
                         >
                             <div class="flex items-center gap-3">
-                                <span class="font-mono text-white/40">{{ tx.date }}</span>
+                                <span class="font-mono text-white/75">{{ tx.date }}</span>
                                 <span class="font-medium text-white/90">{{ tx.payee }}</span>
-                                <span class="text-white/40">{{ tx.memo }}</span>
+                                <span class="text-white/75">{{ tx.memo }}</span>
                             </div>
                             <div
                                 class="font-mono font-bold"
@@ -196,7 +196,7 @@ import { RecurringPaymentFormComponent } from '../recurring/recurring-form/recur
                 styleClass="p-fluid font-sans"
                 appendTo="body"
             >
-                <ng-template pTemplate="content">
+                <ng-template #content>
                     <recurring-payment-form
                         [schedule]="selectedSchedule()"
                         [accounts]="accountOptions()"
@@ -338,6 +338,9 @@ const meta: Meta<ComboRecurringWorkflowComponent> = {
     ],
     parameters: {
         layout: 'fullscreen'
+    },
+    globals: {
+        theme: 'dark'
     },
     decorators: [
         applicationConfig({

@@ -84,7 +84,7 @@ type Story = StoryObj<AccountDropdownComponent>;
 export const Default: Story = {
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        const trigger = canvas.getByRole('button', { name: /Select Account/i });
+        const trigger = canvas.getByRole('button', { name: /Main Checking/i });
         await expect(trigger).toBeInTheDocument();
         await expect(canvas.getByText('Main Checking')).toBeInTheDocument();
     }
@@ -93,7 +93,7 @@ export const Default: Story = {
 export const OpenMenu: Story = {
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        const trigger = canvas.getByRole('button', { name: /Select Account/i });
+        const trigger = canvas.getByRole('button', { name: /Main Checking/i });
         await userEvent.click(trigger);
 
         const listbox = canvas.getByRole('listbox');
@@ -106,7 +106,7 @@ export const OpenMenu: Story = {
 export const SelectNewOption: Story = {
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        const trigger = canvas.getByRole('button', { name: /Select Account/i });
+        const trigger = canvas.getByRole('button', { name: /Main Checking/i });
         await userEvent.click(trigger);
 
         const savingsOption = canvas.getByText('High Yield Savings');

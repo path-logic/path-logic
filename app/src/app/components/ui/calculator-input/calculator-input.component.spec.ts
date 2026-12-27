@@ -277,12 +277,12 @@ describe('CalculatorInputComponent', () => {
         it('should render prefix when present and hide when empty', () => {
             fixture.componentRef.setInput('prefix', '$');
             fixture.detectChanges();
-            let addon = fixture.nativeElement.querySelector('p-inputgroupaddon');
+            let addon = fixture.nativeElement.querySelector('p-inputgroup-addon');
             expect(addon.textContent).toContain('$');
 
             fixture.componentRef.setInput('prefix', '');
             fixture.detectChanges();
-            addon = fixture.nativeElement.querySelector('p-inputgroupaddon');
+            addon = fixture.nativeElement.querySelector('p-inputgroup-addon');
             // When prefix is empty, first addon is the calculator icon addon
             expect(addon.textContent).not.toContain('$');
         });

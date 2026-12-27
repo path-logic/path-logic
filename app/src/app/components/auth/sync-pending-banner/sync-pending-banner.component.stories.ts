@@ -25,13 +25,7 @@ const meta: Meta<SyncPendingBannerComponent> = {
     component: SyncPendingBannerComponent,
     tags: ['autodocs'],
     excludeStories: /.*Mock/,
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    }
+    parameters: {}
 };
 
 export default meta;

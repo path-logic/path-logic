@@ -138,7 +138,9 @@ describe('AccountsPageComponent', () => {
         mockStore.isInitialized.set(true);
         fixture.detectChanges();
 
-        const card = fixture.nativeElement.querySelector('div[role="button"]') as HTMLElement;
+        const card = fixture.nativeElement.querySelector(
+            '[data-testid="account-card-acc-1"] button[aria-expanded]'
+        ) as HTMLElement;
         expect(card).toBeTruthy();
         expect(component.expandedId()).toBeNull();
 
@@ -192,7 +194,9 @@ describe('AccountsPageComponent', () => {
         expect(collapsedLedgerBtn).toBeTruthy();
 
         // 2. Expand the card
-        const card = fixture.nativeElement.querySelector('div[role="button"]') as HTMLElement;
+        const card = fixture.nativeElement.querySelector(
+            '[data-testid="account-card-acc-1"] button[aria-expanded]'
+        ) as HTMLElement;
         card.click();
         fixture.detectChanges();
 
@@ -528,7 +532,7 @@ describe('AccountsPageComponent', () => {
             `[data-testid="account-type-grid-${AccountType.Checking}"]`
         ) as HTMLElement;
         expect(checkingGrid.getAttribute('data-layout')).toBe('2-col');
-        expect(checkingGrid.querySelectorAll('[role="button"]').length).toBe(4);
+        expect(checkingGrid.querySelectorAll('button[aria-expanded]').length).toBe(4);
 
         const expandBtn = fixture.nativeElement.querySelector(
             `[data-testid="expand-cards-btn-${AccountType.Checking}"]`
@@ -538,7 +542,7 @@ describe('AccountsPageComponent', () => {
 
         expandBtn.click();
         fixture.detectChanges();
-        expect(checkingGrid.querySelectorAll('[role="button"]').length).toBe(5);
+        expect(checkingGrid.querySelectorAll('button[aria-expanded]').length).toBe(5);
 
         // Star 2 more accounts (total 3 starred) -> 1-then-2 layout (first card col-span-2, next two col-span-1)
         await component.toggleStarAccount('acc-2');

@@ -214,7 +214,7 @@ describe('SidebarNavComponent', () => {
         expect(sidebarContext.navPosition()).toBe('top');
 
         const toggleBtn = fixture.nativeElement.querySelector(
-            'button[aria-label="Toggle Navigation Position"]'
+            'button[aria-label*="Toggle Navigation Position"]'
         );
         expect(toggleBtn).toBeTruthy();
         expect(toggleBtn.textContent.toLowerCase()).toContain('top');
@@ -225,7 +225,7 @@ describe('SidebarNavComponent', () => {
 
         expect(sidebarContext.navPosition()).toBe('bottom');
         const updatedToggleBtn = fixture.nativeElement.querySelector(
-            'button[aria-label="Toggle Navigation Position"]'
+            'button[aria-label*="Toggle Navigation Position"]'
         );
         expect(updatedToggleBtn).toBeTruthy();
         expect(updatedToggleBtn.textContent.toLowerCase()).toContain('bottom');

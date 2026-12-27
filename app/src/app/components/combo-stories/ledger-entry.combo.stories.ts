@@ -197,7 +197,7 @@ export const InteractiveSplitTransactionFlow: Story = {
 
         // 5. Save splits from dialog using Done button
         const doneBtn = dialog.querySelector(
-            'button[aria-label="Confirm splits"]'
+            'button[aria-label="Done — Confirm splits"]'
         ) as HTMLButtonElement;
         expect(doneBtn).not.toBeNull();
         await userEvent.click(doneBtn);

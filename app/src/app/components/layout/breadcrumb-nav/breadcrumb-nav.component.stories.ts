@@ -205,7 +205,7 @@ export const MultipleAccountsDropdown: Story = {
         await expect(accountsLink).toBeInTheDocument();
 
         // Verify embedded Account Dropdown button is present
-        const dropdownButton = canvas.getByRole('button', { name: /Switch active account/i });
+        const dropdownButton = canvas.getByRole('button', { name: /Chase Checking/i });
         await expect(dropdownButton).toBeInTheDocument();
         await expect(dropdownButton).toHaveTextContent('Chase Checking');
 
@@ -257,7 +257,7 @@ export const MultipleAccountsDeepBreadcrumb: Story = {
         const canvas = within(canvasElement);
 
         await expect(canvas.getByText('Accounts')).toBeInTheDocument();
-        const dropdownButton = canvas.getByRole('button', { name: /Switch active account/i });
+        const dropdownButton = canvas.getByRole('button', { name: /Chase Checking/i });
         await expect(dropdownButton).toBeInTheDocument();
         await expect(canvas.getByText('Account Details')).toBeInTheDocument();
     }

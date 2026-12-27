@@ -1,13 +1,12 @@
 import { CommonModule } from '@angular/common';
-import type { OnDestroy, TemplateRef } from '@angular/core';
+import type { AfterViewInit, OnDestroy, TemplateRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    effect,
     inject,
     signal,
-    viewChild
+    ViewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -15,15 +14,15 @@ import type { ISODateString, ITransaction } from '@core';
 import {
     type IDetectedPattern,
     type IRecurringSchedule,
+    detectRecurringPatterns,
     Frequency,
+    getLocalIsoDate,
     KnownCategory,
     Money,
     PaymentMethod,
     RecurringEngine,
     ScheduleType,
-    TransactionStatus,
-    detectRecurringPatterns,
-    getLocalIsoDate
+    TransactionStatus
 } from '@core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -70,14 +69,15 @@ export interface ICalendarDayView {
     templateUrl: './recurring-dashboard.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RecurringDashboardComponent implements OnDestroy {
+export class RecurringDashboardComponent implements AfterViewInit, OnDestroy {
     private ledgerStore = inject(LedgerStore);
     private router = inject(Router);
     private readonly sidebarContext = inject(SidebarContextService);
     readonly geminiService = inject(GeminiService);
 
     // Sidebar tools template ref
-    readonly recurringSidebarTools = viewChild<TemplateRef<unknown>>('recurringSidebarTools');
+    @ViewChild('recurringSidebarTools')
+    recurringSidebarTools?: TemplateRef<unknown>;
 
     readonly schedules = this.ledgerStore.schedules;
     readonly accounts = this.ledgerStore.accounts;
@@ -179,13 +179,10 @@ export class RecurringDashboardComponent implements OnDestroy {
         this.selectedDate.set(null);
     }
 
-    constructor() {
-        effect(() => {
-            const tools = this.recurringSidebarTools();
-            if (tools) {
-                this.sidebarContext.setContext(tools);
-            }
-        });
+    ngAfterViewInit(): void {
+        if (this.recurringSidebarTools) {
+            this.sidebarContext.setContext(this.recurringSidebarTools);
+        }
     }
 
     ngOnDestroy(): void {

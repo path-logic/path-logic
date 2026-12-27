@@ -39,13 +39,7 @@ const sampleConflicts: Array<ITransactionConflict> = [
 const meta: Meta<MergeSyncToastComponent> = {
     title: 'Sync/MergeSyncToast',
     component: MergeSyncToastComponent,
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    }
+    parameters: {}
 };
 
 export default meta;

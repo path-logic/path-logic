@@ -103,13 +103,7 @@ const meta: Meta<StyleGuideComponent> = {
     title: 'Pages/Settings/StyleGuide',
     component: StyleGuideComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     decorators: [
         applicationConfig({
             providers: [

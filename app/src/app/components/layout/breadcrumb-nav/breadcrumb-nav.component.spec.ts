@@ -162,7 +162,7 @@ describe('BreadcrumbNavComponent', () => {
         fixture.detectChanges();
 
         const searchButton = (fixture.nativeElement as HTMLElement).querySelector(
-            'button[aria-label="Open Command Palette"]'
+            'button[aria-label*="Open Command Palette"]'
         ) as HTMLButtonElement;
         expect(searchButton).not.toBeNull();
 

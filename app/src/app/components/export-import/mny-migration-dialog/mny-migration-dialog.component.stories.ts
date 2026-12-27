@@ -150,12 +150,7 @@ const meta: Meta<MnyMigrationDialogComponent> = {
     ],
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'centered'
     }
 };
 
@@ -163,14 +158,6 @@ export default meta;
 type Story = StoryObj<MnyMigrationDialogComponent>;
 
 export const InitialDropzone: Story = {
-    render: args => ({
-        props: args,
-        onNgInit(comp: MnyMigrationDialogComponent): void {
-            comp.migrationService.step.set('drop');
-            comp.migrationService.isOpen.set(true);
-            comp.migrationService.errorMessage.set(null);
-        }
-    }),
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(body.getByText(/Microsoft Money Migration Wizard/i)).toBeInTheDocument();
@@ -181,15 +168,16 @@ export const InitialDropzone: Story = {
 };
 
 export const PasswordUnlockPrompt: Story = {
-    render: args => ({
-        props: args,
-        onNgInit(comp: MnyMigrationDialogComponent): void {
-            comp.migrationService.step.set('unlock');
-            comp.migrationService.isOpen.set(true);
-            comp.migrationService.errorMessage.set(null);
-            comp.isLiveIdMode.set(false);
-        }
-    }),
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: MnyMigrationService,
+                    useFactory: () => createMockMigrationService('unlock')
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(body.getByText(/Protected Database Detected/i)).toBeInTheDocument();
@@ -200,15 +188,16 @@ export const PasswordUnlockPrompt: Story = {
 };
 
 export const DomainSelectionTabs: Story = {
-    render: args => ({
-        props: args,
-        onNgInit(comp: MnyMigrationDialogComponent): void {
-            comp.migrationService.step.set('select');
-            comp.migrationService.isOpen.set(true);
-            comp.migrationService.parseResult.set(mockSampleParseResult);
-            comp.activeTab.set('accounts');
-        }
-    }),
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: MnyMigrationService,
+                    useFactory: () => createMockMigrationService('select')
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(body.getByText(/Woodgrove Checking/i)).toBeInTheDocument();
@@ -218,16 +207,16 @@ export const DomainSelectionTabs: Story = {
 };
 
 export const ActiveProgress: Story = {
-    render: args => ({
-        props: args,
-        onNgInit(comp: MnyMigrationDialogComponent): void {
-            comp.migrationService.step.set('migrating');
-            comp.migrationService.isOpen.set(true);
-            comp.migrationService.progressPercent.set(70);
-            comp.migrationService.progressStage.set(MnyParseStage.ExtractingTransactions);
-            comp.migrationService.currentTable.set('TRN');
-        }
-    }),
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: MnyMigrationService,
+                    useFactory: () => createMockMigrationService('migrating')
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(
@@ -240,14 +229,16 @@ export const ActiveProgress: Story = {
 };
 
 export const AuditSummaryReport: Story = {
-    render: args => ({
-        props: args,
-        onNgInit(comp: MnyMigrationDialogComponent): void {
-            comp.migrationService.step.set('report');
-            comp.migrationService.isOpen.set(true);
-            comp.migrationService.auditReport.set(mockAuditReport);
-        }
-    }),
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: MnyMigrationService,
+                    useFactory: () => createMockMigrationService('report')
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(body.getByText(/Migration Reconciled Successfully!/i)).toBeInTheDocument();

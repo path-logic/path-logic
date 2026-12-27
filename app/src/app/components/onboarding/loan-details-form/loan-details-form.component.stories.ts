@@ -23,9 +23,7 @@ const meta: Meta<LoanDetailsFormComponent> = {
             providers: [{ provide: UserSettingsStore, useValue: mockSettingsStore }]
         })
     ],
-    parameters: {
-        a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } }
-    },
+    parameters: {},
     args: {
         type: AccountType.Mortgage
     }

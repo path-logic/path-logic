@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import type { IPayee } from '@core';
-import Lara from '@primeuix/themes/lara';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { providePrimeNG } from 'primeng/config';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { AiAssistantService } from '../../services/ai-assistant/ai-assistant.service';
@@ -187,25 +185,13 @@ const meta: Meta<PayeesPageComponent> = {
     title: 'Pages/PayeesPage',
     component: PayeesPageComponent,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({
             providers: [
                 provideRouter([]),
-                providePrimeNG({
-                    theme: {
-                        preset: Lara,
-                        options: {
-                            darkModeSelector: '.dark'
-                        }
-                    }
-                }),
+
                 { provide: LedgerStore, useValue: createMockLedgerStore() },
                 { provide: AuthService, useValue: createMockAuthService() },
                 { provide: SecurityManagerService, useValue: createMockSecurityManager() },

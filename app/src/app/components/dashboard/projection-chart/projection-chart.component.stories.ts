@@ -47,6 +47,9 @@ const meta: Meta<ProjectionChartComponent> = {
     parameters: {
         // Use a dark background like the dashboard will have
         backgrounds: { default: 'dark' }
+    },
+    globals: {
+        theme: 'dark'
     }
 };
 

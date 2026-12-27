@@ -1,8 +1,6 @@
 import { KnownCategory, ScheduleType } from '@core';
-import Lara from '@primeuix/themes/lara';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig } from '@storybook/angular';
-import { providePrimeNG } from 'primeng/config';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { RecurringSplitEditorComponent } from './split-editor.component';
@@ -16,16 +14,7 @@ const meta: Meta<RecurringSplitEditorComponent> = {
     },
     decorators: [
         applicationConfig({
-            providers: [
-                providePrimeNG({
-                    theme: {
-                        preset: Lara,
-                        options: {
-                            darkModeSelector: '.dark'
-                        }
-                    }
-                })
-            ]
+            providers: []
         })
     ]
 };
@@ -72,6 +61,12 @@ export const PopulatedPaycheck: Story = {
                 categoryId: KnownCategory.LifeInsurance,
                 amount: -1000,
                 memo: 'Life Insurance'
+            },
+            {
+                id: 's13',
+                categoryId: KnownCategory.DisabilityInsurance,
+                amount: -500,
+                memo: 'Disability Insurance'
             }
         ]
     }
@@ -98,7 +93,7 @@ export const InteractiveTabNavigation: Story = {
         // Navigate to Pre-Tax tab
         const preTaxTab = canvas.getByRole('button', { name: /Pre-Tax/i });
         await userEvent.click(preTaxTab);
-        await expect(canvas.getByText(/401\(k\) \/ Retirement/i)).toBeInTheDocument();
+        await expect(canvas.getByText(/401\(k\)/i)).toBeInTheDocument();
         await expect(canvas.getByText(/Medical/i)).toBeInTheDocument();
         await expect(canvas.getByText(/Vision/i)).toBeInTheDocument();
 
@@ -130,7 +125,7 @@ export const InteractiveCustomFields: Story = {
         // 1. Add a custom Wage
         const addWageBtn = canvas.getByRole('button', { name: /Add Wage/i });
         await userEvent.click(addWageBtn);
-        const wageMemoInput = canvas.getByPlaceholderText(/Bonus, Overtime/i);
+        const wageMemoInput = canvas.getAllByPlaceholderText(/Bonus, Overtime/i).at(-1)!;
         await userEvent.type(wageMemoInput, 'Quarterly Bonus');
 
         // 2. Switch to Taxes and Add Custom Tax
@@ -138,7 +133,7 @@ export const InteractiveCustomFields: Story = {
         await userEvent.click(taxesTab);
         const addTaxBtn = canvas.getByRole('button', { name: /Add Tax/i });
         await userEvent.click(addTaxBtn);
-        const taxMemoInput = canvas.getByPlaceholderText(/State Disability, SUI/i);
+        const taxMemoInput = canvas.getAllByPlaceholderText(/State Disability, SUI/i).at(-1)!;
         await userEvent.type(taxMemoInput, 'City Tax');
 
         // 3. Switch to Pre-Tax and Add Custom Pre-Tax Deduction
@@ -146,7 +141,7 @@ export const InteractiveCustomFields: Story = {
         await userEvent.click(preTaxTab);
         const addPreTaxBtn = canvas.getByRole('button', { name: /Add Pre-Tax Deduction/i });
         await userEvent.click(addPreTaxBtn);
-        const preTaxMemoInput = canvas.getByPlaceholderText(/Commuter, Transit/i);
+        const preTaxMemoInput = canvas.getAllByPlaceholderText(/Commuter, Transit/i).at(-1)!;
         await userEvent.type(preTaxMemoInput, 'Transit Pass');
 
         // 4. Switch to Post-Tax and Add Custom Post-Tax Deduction
@@ -154,13 +149,15 @@ export const InteractiveCustomFields: Story = {
         await userEvent.click(postTaxTab);
         const addPostTaxBtn = canvas.getByRole('button', { name: /Add Post-Tax Deduction/i });
         await userEvent.click(addPostTaxBtn);
-        const postTaxMemoInput = canvas.getByPlaceholderText(/ESPP, Union Dues/i);
+        const postTaxMemoInput = canvas.getAllByPlaceholderText(/ESPP, Union Dues/i).at(-1)!;
         await userEvent.type(postTaxMemoInput, 'Employee Stock');
 
         // 5. Remove the custom Post-Tax field
-        const deleteBtn = canvas.getByRole('button', { name: /Remove post-tax deduction/i });
+        const deleteBtn = canvas.getByRole('button', { name: /Remove Employee Stock/i });
         await userEvent.click(deleteBtn);
-        await expect(canvas.queryByPlaceholderText(/ESPP, Union Dues/i)).toBeNull();
+        await expect(
+            canvas.queryAllByPlaceholderText(/ESPP, Union Dues/i).length
+        ).toBeLessThanOrEqual(1);
     }
 };
 

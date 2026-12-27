@@ -2,7 +2,7 @@
     <div class="flex-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">
             <p
-                class="text-sm font-bold text-surface-800 dark:text-surface-100 uppercase tracking-tight whitespace-nowrap"
+                class="text-sm font-bold text-surface-800 dark:text-white uppercase tracking-tight whitespace-nowrap"
             >
                 {{ label() }}
             </p>
@@ -17,7 +17,7 @@
         </div>
         @if (description(); as desc) {
             <p
-                class="mt-1 text-[10px] font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300 leading-relaxed italic line-clamp-1"
+                class="mt-1 text-[10px] font-bold uppercase tracking-wider text-surface-600 dark:text-slate-300 leading-relaxed italic line-clamp-1"
             >
                 {{ desc }}
             </p>
@@ -30,7 +30,7 @@
                 'text-[9px] font-black uppercase tracking-[0.2em] ' +
                 (enabled()
                     ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-surface-600 dark:text-surface-400')
+                    : 'text-surface-600 dark:text-slate-300')
             "
         >
             {{ enabled() ? 'Active' : 'Offline' }}

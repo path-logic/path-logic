@@ -26,12 +26,7 @@ const meta: Meta<AuthOverlayComponent> = {
     tags: ['autodocs'],
     excludeStories: /.*Mock/,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     }
 };
 

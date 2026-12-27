@@ -69,14 +69,14 @@ export class ConflictResolutionModalComponent {
     keepAllMine(): void {
         const ids = this.conflicts().map(c => c.id);
         for (const id of ids) {
-            this.ledgerStore.resolveConflict(id, true).catch(console.error);
+            Promise.resolve(this.ledgerStore.resolveConflict(id, true)).catch(console.error);
         }
     }
 
     keepAllTheirs(): void {
         const ids = this.conflicts().map(c => c.id);
         for (const id of ids) {
-            this.ledgerStore.resolveConflict(id, false).catch(console.error);
+            Promise.resolve(this.ledgerStore.resolveConflict(id, false)).catch(console.error);
         }
     }
 }

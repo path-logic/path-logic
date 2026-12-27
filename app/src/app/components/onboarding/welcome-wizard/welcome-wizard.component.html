@@ -1,9 +1,20 @@
 <div class="w-full max-w-5xl mx-auto">
-    <p-stepper [value]="stepValue()" (valueChange)="onStepValueChange($event)" [linear]="false">
-        <p-step-list class="mb-8">
-            <p-step [value]="1" [disabled]="true">Account Type</p-step>
-            <p-step [value]="2" [disabled]="true">Account Details</p-step>
-            <p-step [value]="3" [disabled]="true">Import Data</p-step>
+    <p-stepper
+        [value]="stepValue()"
+        (valueChange)="onStepValueChange($event)"
+        [linear]="false"
+        [pt]="{ root: { role: 'region', 'aria-label': 'Account setup steps' } }"
+    >
+        <p-step-list class="mb-8" [pt]="{ root: { role: 'group' } }">
+            <p-step [value]="1" [disabled]="true" [pt]="{ header: { role: 'button' } }"
+                >Account Type</p-step
+            >
+            <p-step [value]="2" [disabled]="true" [pt]="{ header: { role: 'button' } }"
+                >Account Details</p-step
+            >
+            <p-step [value]="3" [disabled]="true" [pt]="{ header: { role: 'button' } }"
+                >Import Data</p-step
+            >
         </p-step-list>
 
         <p-step-panels>

@@ -276,13 +276,6 @@
                                 role="button"
                                 tabindex="0"
                                 [attr.aria-pressed]="selectedDate() === day.dateStr"
-                                [attr.aria-label]="
-                                    day.dayName +
-                                    ' ' +
-                                    day.dayNumber +
-                                    (day.isToday ? ', Today' : '') +
-                                    (selectedDate() === day.dateStr ? ', selected' : '')
-                                "
                                 class="p-2.5 rounded-xl border transition-all flex flex-col justify-between min-h-[110px] cursor-pointer select-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500"
                                 [ngClass]="{
                                     'ring-2 ring-emerald-600 dark:ring-emerald-400 border-emerald-600 dark:border-emerald-500 bg-emerald-500/10 shadow-sm':
@@ -414,13 +407,6 @@
                                         role="button"
                                         tabindex="0"
                                         [attr.aria-pressed]="selectedDate() === day.dateStr"
-                                        [attr.aria-label]="
-                                            day.dayName +
-                                            ' ' +
-                                            day.dateStr +
-                                            (day.isToday ? ', Today' : '') +
-                                            (selectedDate() === day.dateStr ? ', selected' : '')
-                                        "
                                         class="p-4 rounded-xl border transition-all cursor-pointer select-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500"
                                         [ngClass]="{
                                             'ring-2 ring-emerald-600 dark:ring-emerald-400 border-emerald-600 dark:border-emerald-500 bg-emerald-500/10 shadow-sm':
@@ -727,7 +713,7 @@
                             [tableStyle]="{ 'min-width': '50rem' }"
                             styleClass="p-datatable-sm"
                         >
-                            <ng-template pTemplate="header">
+                            <ng-template #header>
                                 <tr
                                     class="text-xs font-bold uppercase text-surface-500 bg-surface-50"
                                 >
@@ -740,7 +726,7 @@
                                     <th class="text-center">Actions</th>
                                 </tr>
                             </ng-template>
-                            <ng-template pTemplate="body" let-schedule>
+                            <ng-template #body let-schedule>
                                 <tr
                                     (click)="editSchedule(schedule)"
                                     class="border-b border-surface-100 hover:bg-surface-50/50 dark:hover:bg-surface-800/40 transition-colors text-sm cursor-pointer"
@@ -903,11 +889,12 @@
         [draggable]="false"
         [resizable]="false"
         [header]="selectedSchedule().id ? 'Edit Recurring Schedule' : 'New Recurring Schedule'"
+        closeAriaLabel="Close dialog"
         [style]="{ width: '52rem', maxWidth: '95vw' }"
         styleClass="p-fluid font-sans"
         appendTo="body"
     >
-        <ng-template pTemplate="content">
+        <ng-template #content>
             <recurring-payment-form
                 [schedule]="selectedSchedule()"
                 [accounts]="accounts()"
@@ -940,7 +927,7 @@
         [draggable]="false"
         [resizable]="false"
         header="Discovered Recurring Patterns"
-        ariaLabel="Discovered Recurring Patterns"
+        closeAriaLabel="Close dialog"
         styleClass="w-full max-w-[700px] font-sans"
         [contentStyle]="{ padding: '0' }"
         appendTo="body"
