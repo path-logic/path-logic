@@ -2,18 +2,19 @@
 
 This is a **Principal-level Full-Stack** project using **Angular 21**, **TypeScript**, and **Angular Signals**.
 
-## Monorepo Strategy
+## Workspace Strategy
 
-This project uses an **Nx monorepo** with an **Open Core** licensing model:
+This project uses **npm workspaces** (`["app", "e2e"]`) with strict internal hexagonal boundaries:
 
-| Package            | Visibility       | Purpose                                                  |
-| ------------------ | ---------------- | -------------------------------------------------------- |
-| `@path-logic/core` | **Public (MIT)** | Framework-agnostic engine — your technical business card |
-| `apps/web`         | **Private**      | Angular 21 app — commercial product with protected IP    |
+| Location            | Purpose                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `app/src/app/core/` | Framework-agnostic domain engine (pure TypeScript modules)    |
+| `app/`              | Angular 21 web application (PrimeNG 21, Tailwind CSS, Lucide) |
+| `e2e/`              | Playwright end-to-end test workspace                          |
 
-**Key Principle:** The `core` library has **zero framework dependencies** and can be published to npm independently. The private app imports from core, never the reverse.
+**Key Principle:** Domain modules in `app/src/app/core/` have **zero Angular or UI framework dependencies** and communicate with adapters via ports. The Angular application imports from `app/src/app/core/`, never the reverse.
 
-See [Monorepo Architecture](file:///home/pete/projects/path-logic/docs/architecture/monorepo.md) for full details.
+See [Monorepo Architecture](docs/architecture/monorepo.md) for full details.
 
 ## Core Architectural Principles
 
@@ -113,10 +114,10 @@ const primes: Array<number> = [2, 3, 5, 7, 11];
     1. Side-effect imports (`import './style.css'`)
     2. Built-in Node.js modules (`node:`)
     3. External packages (`@angular`, `rxjs`, etc.)
-    4. Internal monorepo packages (`@path-logic/core`)
+    4. Internal core domain imports (`app/src/app/core/`)
     5. Relative imports (`../`, `./`)
 
-These rules are enforced via `eslint-plugin-simple-import-sort` and the built-in `sort-imports` rule.
+These rules are enforced via `prettier-plugin-organize-imports`.
 
 ## Code Formatting & Task Orchestration
 
@@ -127,29 +128,28 @@ These rules are enforced via `eslint-plugin-simple-import-sort` and the built-in
 - Run `npm run format` before all commits.
 - CI will reject PRs that fail `npm run lint`.
 
-### Task Orchestration (Nx First)
+### Task Orchestration (npm Scripts & Makefile)
 
-We use **Nx** as the underlying task runner to provide caching, parallelism, and project-aware execution.
+We use **npm workspaces** (`app`, `e2e`) orchestrated via root `package.json` scripts and a convenience `Makefile`.
 
 - **Primary UI**: Root `package.json` scripts are the entry point for all developers.
-- **Secondary UI (Muscle Memory)**: A `Makefile` exists at the root, but it merely proxies calls to `npm` to ensure consistency and caching.
+- **Secondary UI (Muscle Memory)**: A `Makefile` exists at the root and delegates calls to the corresponding `npm` workspace scripts for consistency.
 
 **Workflow Targets:**
 
-| Target      | Command             | Purpose                                        |
-| ----------- | ------------------- | ---------------------------------------------- |
-| `dev`       | `npm run dev`       | Start local development for apps/web (Angular) |
-| `build`     | `npm run build`     | Parallel build of all workspace projects       |
-| `lint`      | `npm run lint`      | Run ESLint + Prettier check (All projects)     |
-| `typecheck` | `npm run typecheck` | Run TypeScript validation (All projects)       |
-| `test`      | `npm run test`      | Run unit tests (All projects)                  |
-| `format`    | `npm run format`    | Reformat seluruh workspace with Prettier       |
-| `docs`      | `npm run docs`      | Generate API documentation for Core            |
+| Target      | Command             | Purpose                                               |
+| ----------- | ------------------- | ----------------------------------------------------- |
+| `dev`       | `npm run dev`       | Start local development for `app/` (Angular)          |
+| `build`     | `npm run build`     | Build workspace projects                              |
+| `lint`      | `npm run lint`      | Run ESLint + Prettier check across workspace projects |
+| `typecheck` | `npm run typecheck` | Run TypeScript validation across workspace projects   |
+| `test`      | `npm run test`      | Run unit tests across workspace projects              |
+| `format`    | `npm run format`    | Reformat workspace with Prettier                      |
 
-### Package Responsibility
+### Module Responsibility
 
-- `packages/core` must maintain **100% test coverage** and **zero lint errors**.
-- `apps/web` must strictly import from core types to ensure data integrity.
+- `app/src/app/core/` must maintain **100% test coverage** and **zero lint errors**.
+- `app/` UI and adapter layers must strictly import core domain types from `app/src/app/core/` to ensure data integrity.
 - Build artifacts (`dist`) are **never** committed and are ignored by all tools.
 
 ## Git Standards

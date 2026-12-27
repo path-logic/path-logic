@@ -2,7 +2,7 @@
 
 ## 1. Objective & Current State
 
-While we have immediately replaced the static mock curves on [`AccountSparklineCardComponent`](file:///home/pete/projects/path-logic/app/src/app/components/dashboard/account-sparkline-card/account-sparkline-card.component.ts) with ledger-derived balance history points (and flat zero-balance baselines for `$0.00` accounts), upgrading the account card charts across the **Overview (`DashboardComponent`)** and **Accounts (`AccountsPageComponent`)** pages into a true financial telemetry visual requires aligning on:
+While we have immediately replaced the static mock curves on [`AccountSparklineCardComponent`](../../app/src/app/components/dashboard/account-sparkline-card/account-sparkline-card.component.ts) with ledger-derived balance history points (and flat zero-balance baselines for `$0.00` accounts), upgrading the account card charts across the **Overview (`DashboardComponent`)** and **Accounts (`AccountsPageComponent`)** pages into a true financial telemetry visual requires aligning on:
 
 1. **Charting Engine / Tool Selection**
 2. **Chart Visual Style (Per Account Type)**
@@ -13,7 +13,7 @@ While we have immediately replaced the static mock curves on [`AccountSparklineC
 ## 2. Charting Tool Selection (Options Comparison)
 
 > [!TIP]
-> **Chart.js (`chart.js` v4.5 + `primeng/chart`) is already installed** in `package.json` and powers [`ProjectionChartComponent`](file:///home/pete/projects/path-logic/app/src/app/components/dashboard/projection-chart/projection-chart.component.ts). However, instantiating 8–16 separate `<canvas>` Chart.js instances inside repeating account cards has different trade-offs than a purpose-built SVG/Canvas micro-chart or lightweight time-series library.
+> **Chart.js (`chart.js` v4.5 + `primeng/chart`) is already installed** in `package.json` and powers [`ProjectionChartComponent`](../../app/src/app/components/dashboard/projection-chart/projection-chart.component.ts). However, instantiating 8–16 separate `<canvas>` Chart.js instances inside repeating account cards has different trade-offs than a purpose-built SVG/Canvas micro-chart or lightweight time-series library.
 
 | Option                                                                                                    | Footprint                                                              | Pros                                                                                                                                                                                                                                                         | Cons                                                                                                              | Recommendation                                                    |
 | :-------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
@@ -66,6 +66,6 @@ flowchart LR
 1. **Phase 1 — `AccountTelemetryService` (`@core` + Angular Service)**:
     - Compute deterministic daily closing balances (`Array<{ date: ISODateString; balance: Cents; txCount: number }>`) per account over 30d / 90d / 180d windows from `LedgerStore.transactions()` and `IAccount.openingBalance`.
 2. **Phase 2 — Overview Hero Card Interactive Chart**:
-    - Upgrade the full-width Hero card in [`AccountSparklineCardComponent`](file:///home/pete/projects/path-logic/app/src/app/components/dashboard/account-sparkline-card/account-sparkline-card.component.ts) to render a real interactive `30d / 90d` stepped area chart with hover tooltips, High/Low range callouts, and credit-utilization ceiling indicator.
+    - Upgrade the full-width Hero card in [`AccountSparklineCardComponent`](../../app/src/app/components/dashboard/account-sparkline-card/account-sparkline-card.component.ts) to render a real interactive `30d / 90d` stepped area chart with hover tooltips, High/Low range callouts, and credit-utilization ceiling indicator.
 3. **Phase 3 — Sub-Card & Accounts Drawer Micro-Charts**:
     - Render true 30-day (and 180-day for loans) monotone/stepped area charts with gradient fills and accurate 30-day dollar/percent delta badges.
