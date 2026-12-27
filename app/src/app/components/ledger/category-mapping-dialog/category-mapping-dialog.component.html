@@ -6,7 +6,6 @@
     [resizable]="false"
     [closable]="false"
     header="Unknown Categories & Payees Detected"
-    ariaLabel="Unknown Categories & Payees Detected"
     styleClass="w-full max-w-[650px] font-sans"
     [contentStyle]="{ padding: '0' }"
     appendTo="body"
@@ -120,7 +119,7 @@
                         {{ aiProcessedCount() }} / {{ aiTotalCount() }} ({{ aiProgressPct() }}%)
                     </span>
                 </div>
-                <p-progressBar
+                <p-progressbar
                     [value]="aiProgressPct()"
                     [showValue]="false"
                     styleClass="h-1.5 rounded-full"
@@ -227,7 +226,7 @@
                                 [filter]="true"
                                 filterPlaceholder="Search categories..."
                             >
-                                <ng-template pTemplate="selectedItem" let-selectedOption>
+                                <ng-template #selectedItem let-selectedOption>
                                     @if (selectedOption) {
                                         <div class="flex items-center text-xs">
                                             @if (selectedOption.parentName) {
@@ -241,7 +240,7 @@
                                         </div>
                                     }
                                 </ng-template>
-                                <ng-template pTemplate="item" let-option>
+                                <ng-template #item let-option>
                                     <div
                                         class="flex items-center text-xs"
                                         [style.padding-left.px]="option.isSubcategory ? 16 : 0"
@@ -266,7 +265,7 @@
         </div>
     </div>
 
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
         <div
             class="flex justify-between items-center w-full px-4 py-3 bg-surface-50 border-t border-surface-200"
         >

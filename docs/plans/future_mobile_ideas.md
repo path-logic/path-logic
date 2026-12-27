@@ -20,7 +20,7 @@ However, an edge-case power user who travels without a laptop may occasionally e
 
 ### Option A: Nested "Advanced Tools" Section in Settings
 
-- **Location**: [`/settings/advanced-tools`](file:///home/pete/projects/path-logic/app/src/app/pages/settings/settings-page.component.ts)
+- **Location**: [`/settings/advanced-tools`](../../app/src/app/pages/settings/settings-page.component.ts)
 - **Mechanics**:
     - Hidden behind a secondary confirmation toggle: _"I understand these tools are optimized for tablet/desktop displays."_
     - Provides a single-column, step-by-step wizard for Payee Merging on mobile with high-friction confirmation (e.g. typing "CONFIRM" or two-step review).

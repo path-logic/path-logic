@@ -38,11 +38,12 @@
                         pButton
                         type="button"
                         data-testid="destination-banner-review-btn"
-                        label="Review & Augment"
-                        icon="pi pi-arrow-down-left"
                         class="p-button-primary p-button-sm text-xs font-semibold"
                         (click)="openDestinationWizard()"
-                    ></button>
+                    >
+                        <i pButtonIcon class="pi pi-arrow-down-left" aria-hidden="true"></i
+                        ><span pButtonLabel>Review & Augment</span>
+                    </button>
                     <button
                         type="button"
                         data-testid="destination-banner-dismiss-btn"
@@ -101,11 +102,12 @@
                         pButton
                         type="button"
                         data-testid="source-banner-wizard-btn"
-                        label="Launch Augmentation Wizard"
-                        icon="pi pi-bolt"
                         class="p-button-outlined p-button-sm text-xs font-semibold"
                         (click)="openSourceWizard()"
-                    ></button>
+                    >
+                        <i pButtonIcon class="pi pi-bolt" aria-hidden="true"></i
+                        ><span pButtonLabel>Launch Augmentation Wizard</span>
+                    </button>
                     <button
                         type="button"
                         data-testid="source-banner-dismiss-btn"
@@ -144,11 +146,12 @@
                     <button
                         pButton
                         type="button"
-                        label="Upload Statement"
-                        icon="pi pi-upload"
                         class="p-button-outlined p-button-warning p-button-sm text-xs"
                         (click)="requestUpload.emit()"
-                    ></button>
+                    >
+                        <i pButtonIcon class="pi pi-upload" aria-hidden="true"></i
+                        ><span pButtonLabel>Upload Statement</span>
+                    </button>
                     <button
                         type="button"
                         class="p-1 rounded-lg text-surface-500 hover:text-surface-800 dark:hover:text-surface-200"
@@ -174,11 +177,13 @@
     [draggable]="false"
     [resizable]="false"
     [closable]="true"
+    closeAriaLabel="Close dialog"
+    header="Reconciled Ledger Data Augmentation"
     [contentStyle]="{ overflow: 'visible', padding: '0' }"
     styleClass="w-full max-w-3xl p-0 overflow-hidden path-logic-dialog shadow-2xl rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-950"
     appendTo="body"
 >
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-start justify-between w-full pr-2 py-1 gap-3">
             <div class="flex items-start gap-3 min-w-0">
                 <div
@@ -188,6 +193,7 @@
                 </div>
                 <div class="min-w-0 space-y-0.5">
                     <h2
+                        [id]="ariaLabelledBy"
                         class="text-base font-bold text-surface-900 dark:text-surface-50 m-0 tracking-tight"
                     >
                         Reconciled Ledger Data Augmentation
@@ -448,42 +454,45 @@
                         pButton
                         type="button"
                         data-testid="wizard-dismiss-btn"
-                        [label]="
+                        class="p-button-text p-button-danger p-button-sm text-xs font-semibold"
+                        (click)="dismissStep()"
+                    >
+                        <i pButtonIcon class="pi pi-ban" aria-hidden="true"></i
+                        ><span pButtonLabel>{{
                             augmentationService.returnToNotificationOnClose()
                                 ? 'Record Dismiss'
                                 : 'Dismiss'
-                        "
-                        icon="pi pi-ban"
-                        class="p-button-text p-button-danger p-button-sm text-xs font-semibold"
-                        (click)="dismissStep()"
-                    ></button>
+                        }}</span>
+                    </button>
                     <button
                         pButton
                         type="button"
                         data-testid="wizard-skip-btn"
-                        [label]="
+                        class="p-button-outlined p-button-secondary p-button-sm text-xs font-semibold"
+                        (click)="skipStep()"
+                    >
+                        <i pButtonIcon class="pi pi-forward" aria-hidden="true"></i
+                        ><span pButtonLabel>{{
                             augmentationService.returnToNotificationOnClose()
                                 ? 'Record Skip'
                                 : 'Skip'
-                        "
-                        icon="pi pi-forward"
-                        class="p-button-outlined p-button-secondary p-button-sm text-xs font-semibold"
-                        (click)="skipStep()"
-                    ></button>
+                        }}</span>
+                    </button>
                     <button
                         pButton
                         type="button"
                         data-testid="wizard-accept-btn"
-                        [label]="
-                            augmentationService.returnToNotificationOnClose()
-                                ? 'Record Accept (' + selectedCandidateTxIds().length + ')'
-                                : 'Accept & Augment (' + selectedCandidateTxIds().length + ')'
-                        "
-                        icon="pi pi-check"
                         class="p-button-primary p-button-sm text-xs font-bold"
                         [disabled]="selectedCandidateTxIds().length === 0"
                         (click)="acceptStep()"
-                    ></button>
+                    >
+                        <i pButtonIcon class="pi pi-check" aria-hidden="true"></i
+                        ><span pButtonLabel>{{
+                            augmentationService.returnToNotificationOnClose()
+                                ? 'Record Accept (' + selectedCandidateTxIds().length + ')'
+                                : 'Accept & Augment (' + selectedCandidateTxIds().length + ')'
+                        }}</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -511,19 +520,21 @@
                 <button
                     pButton
                     type="button"
-                    label="View Account Health Summary"
-                    icon="pi pi-sparkles"
                     class="p-button-outlined p-button-sm text-xs font-semibold"
                     (click)="openNotificationSummaryFromWizard()"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-sparkles" aria-hidden="true"></i
+                    ><span pButtonLabel>View Account Health Summary</span>
+                </button>
                 <button
                     pButton
                     type="button"
-                    label="Done"
-                    icon="pi pi-check"
                     class="p-button-primary p-button-sm text-xs font-bold"
                     (click)="closeWizard()"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-check" aria-hidden="true"></i
+                    ><span pButtonLabel>Done</span>
+                </button>
             </div>
         </div>
     }
@@ -543,11 +554,13 @@
     [draggable]="false"
     [resizable]="false"
     [closable]="true"
+    closeAriaLabel="Close dialog"
+    header="AI Account Health & Augmentation Summary"
     [contentStyle]="{ overflow: 'visible', padding: '0' }"
     styleClass="w-full max-w-3xl p-0 overflow-hidden path-logic-dialog shadow-2xl rounded-2xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-950"
     appendTo="body"
 >
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-start gap-3 w-full pr-2 py-1">
             <div
                 class="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800/60 flex items-center justify-center text-primary-700 dark:text-primary-300 font-bold shadow-xs flex-none"
@@ -556,6 +569,7 @@
             </div>
             <div class="min-w-0 space-y-0.5">
                 <h2
+                    [id]="ariaLabelledBy"
                     class="text-base font-bold text-surface-900 dark:text-surface-50 m-0 tracking-tight"
                 >
                     AI Account Health & Augmentation Summary
@@ -807,10 +821,11 @@
                                             pButton
                                             type="button"
                                             data-testid="notification-review-opp-btn"
-                                            label="Review"
                                             class="p-button-outlined p-button-sm text-xs font-semibold"
                                             (click)="openWizardFromNotification(opp)"
-                                        ></button>
+                                        >
+                                            <span pButtonLabel>Review</span>
+                                        </button>
                                     </div>
                                 </div>
                             }
@@ -899,29 +914,34 @@
                             pButton
                             type="button"
                             data-testid="notification-dismiss-all-btn"
-                            label="Dismiss All"
                             class="p-button-text p-button-danger p-button-sm text-xs font-semibold"
                             (click)="dismissAllAndCloseNotification()"
-                        ></button>
+                        >
+                            <span pButtonLabel>Dismiss All</span>
+                        </button>
                         <button
                             pButton
                             type="button"
                             data-testid="notification-accept-all-btn"
-                            label="Accept & Update All"
-                            icon="pi pi-bolt"
                             class="p-button-outlined p-button-sm text-xs font-semibold"
                             (click)="acceptAndApplyAllFromNotification()"
-                        ></button>
+                        >
+                            <i pButtonIcon class="pi pi-bolt" aria-hidden="true"></i
+                            ><span pButtonLabel>Accept & Update All</span>
+                        </button>
                     }
                     <button
                         pButton
                         type="button"
                         data-testid="notification-got-it-btn"
-                        [label]="report.opportunities.length > 0 ? 'Apply Decisions' : 'Got It'"
-                        icon="pi pi-check"
                         class="p-button-primary p-button-sm text-xs font-bold"
                         (click)="applyNotificationDecisions()"
-                    ></button>
+                    >
+                        <i pButtonIcon class="pi pi-check" aria-hidden="true"></i
+                        ><span pButtonLabel>{{
+                            report.opportunities.length > 0 ? 'Apply Decisions' : 'Got It'
+                        }}</span>
+                    </button>
                 </div>
             </div>
         </div>

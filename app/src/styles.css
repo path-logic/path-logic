@@ -48,14 +48,14 @@
 
     /* Typography */
     --pl-text-primary: #1a1a2e; /* Deep navy-black. Primary data, headings. */
-    --pl-text-muted: #64748b; /* Table headers, secondary text, timestamps. */
-    --pl-text-disabled: #adb5bd; /* Inactive states, placeholders. */
+    --pl-text-muted: #475569; /* Table headers, secondary text, timestamps (WCAG AA >= 4.5:1 on light surfaces). */
+    --pl-text-disabled: #64748b; /* Inactive states, placeholders. */
 
-    /* Semantic accents — same dynamic primary color, but slightly darker pos/neg for WCAG AA */
+    /* Semantic accents — same dynamic primary color, darkened for WCAG AA on light surfaces */
     --pl-accent-violet: var(--p-primary-color);
-    --pl-status-pos: #059669; /* Darkened for contrast on white */
-    --pl-status-neg: #dc2626; /* Darkened for contrast on white */
-    --pl-status-warn: #d97706; /* Darkened for contrast on white */
+    --pl-status-pos: #047857; /* Darkened emerald for contrast on white */
+    --pl-status-neg: #b91c1c; /* Darkened crimson for contrast on white */
+    --pl-status-warn: #b45309; /* Darkened amber for contrast on white */
 }
 
 /* =============================================================================
@@ -106,6 +106,37 @@
     .focus-brand:focus-visible {
         outline: 2px solid var(--pl-accent-violet);
         outline-offset: 2px;
+    }
+
+    /* Enforce WCAG 2.2 AA (>= 4.5:1) contrast for muted surface & accent text in light theme */
+    [data-theme='light'] .text-surface-400,
+    [data-theme='light'] .text-surface-500 {
+        color: #475569;
+    }
+
+    [data-theme='light'] .text-amber-500,
+    [data-theme='light'] .text-amber-600 {
+        color: #92400e;
+    }
+
+    [data-theme='light'] .text-emerald-500,
+    [data-theme='light'] .text-emerald-600 {
+        color: #047857;
+    }
+
+    [data-theme='light'] .text-rose-500,
+    [data-theme='light'] .text-rose-600 {
+        color: #be123c;
+    }
+
+    [data-theme='light'] .text-red-500,
+    [data-theme='light'] .text-red-600 {
+        color: #b91c1c;
+    }
+
+    [data-theme='light'] .text-blue-500,
+    [data-theme='light'] .text-blue-600 {
+        color: #1d4ed8;
     }
 }
 
@@ -411,4 +442,83 @@ welcome-wizard loan-details-form div.absolute.top-0.h-1 {
     border-color: transparent !important;
     box-shadow: none !important;
     outline: none !important;
+}
+
+/* Enforce WCAG 2.2 AA (>= 4.5:1) contrast for PrimeNG semantic buttons & tags in light theme.
+   Kept unlayered and applied directly to component classes so it overrides PrimeNG runtime tokens. */
+[data-theme='light'] .p-button.p-button-success:not(.p-button-outlined):not(.p-button-text) {
+    background-color: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+}
+[data-theme='light']
+    .p-button.p-button-success:not(.p-button-outlined):not(.p-button-text):not(:disabled):hover {
+    background-color: #166534;
+    border-color: #166534;
+}
+
+[data-theme='light'] .p-button.p-button-info:not(.p-button-outlined):not(.p-button-text) {
+    background-color: #0369a1;
+    border-color: #0369a1;
+    color: #ffffff;
+}
+[data-theme='light']
+    .p-button.p-button-info:not(.p-button-outlined):not(.p-button-text):not(:disabled):hover {
+    background-color: #075985;
+    border-color: #075985;
+}
+
+[data-theme='light'] .p-button.p-button-warn:not(.p-button-outlined):not(.p-button-text) {
+    background-color: #c2410c;
+    border-color: #c2410c;
+    color: #ffffff;
+}
+[data-theme='light']
+    .p-button.p-button-warn:not(.p-button-outlined):not(.p-button-text):not(:disabled):hover {
+    background-color: #9a3412;
+    border-color: #9a3412;
+}
+
+[data-theme='light'] .p-button.p-button-danger:not(.p-button-outlined):not(.p-button-text) {
+    background-color: #b91c1c;
+    border-color: #b91c1c;
+    color: #ffffff;
+}
+[data-theme='light']
+    .p-button.p-button-danger:not(.p-button-outlined):not(.p-button-text):not(:disabled):hover {
+    background-color: #991b1b;
+    border-color: #991b1b;
+}
+
+[data-theme='light'] .p-button.p-button-outlined.p-button-danger,
+[data-theme='light'] .p-button.p-button-text.p-button-danger {
+    color: #b91c1c;
+}
+[data-theme='light'] .p-button.p-button-outlined.p-button-danger {
+    border-color: #b91c1c;
+}
+
+[data-theme='light'] .p-tag.p-tag-success {
+    background-color: #15803d;
+    color: #ffffff;
+}
+
+[data-theme='light'] .p-tag.p-tag-info {
+    background-color: #0369a1;
+    color: #ffffff;
+}
+
+[data-theme='light'] .p-tag.p-tag-warn {
+    background-color: #c2410c;
+    color: #ffffff;
+}
+
+[data-theme='light'] .p-tag.p-tag-danger {
+    background-color: #b91c1c;
+    color: #ffffff;
+}
+
+[data-theme='light'] {
+    --p-stepper-step-title-color: #334155;
+    --p-stepper-step-title-active-color: #1d4ed8;
 }

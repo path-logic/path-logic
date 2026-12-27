@@ -32,6 +32,7 @@
 
 - Before modifying or generating code in any repository, inspect `package.json` (or build manifests) to identify exact frontend (FE) and backend (BE) frameworks and their active major versions.
 - Strictly adhere to the modern standards and architectural patterns matching the project's specific framework versions (e.g. Angular 21 Signals, Model Signals `model()`, Resource APIs, `OnPush` change detection, PrimeNG native APIs). Do NOT use obsolete or deprecated patterns from legacy major versions.
+- Follow [.agent/rules/brand-identity.md](../.agent/rules/brand-identity.md) for visual tokens, theming, typography, and WCAG 2.2 AA accessibility rules, and [.agent/rules/system-architecture.md](../.agent/rules/system-architecture.md) for workspace structure and hexagonal boundaries.
 
 ## 7. Targeted Linting & Formatting Scope
 
@@ -39,12 +40,14 @@
 
 ## 8. Port & Running Process Management
 
-- Always check if an app or service that uses a port (e.g. Angular dev server on 4200/4201, Storybook on 6006) is already running before attempting to launch.
+- Treat `ports.json` as the single source of truth for local ports:
+    - **Angular Dev Server**: `4308` (AI mode `AGENT=1` / `AI_PORT_MODE`: `4608`)
+    - **Storybook**: `4401` (AI mode: `4701`)
+    - **E2E**: `4500` (AI mode: `4800`)
+- Always check if an app or service using one of these ports is already running before attempting to launch.
 - If it is running, determine if it needs to be restarted (e.g. after config or dependency changes).
 - If it needs to be restarted, restart it cleanly; otherwise, leave the current running instance alone and use it.
 
 ## 9. WSL Environment & Browser Tooling
 
 - In WSL environments, direct browser subagent access (`browser_subagent`) has connectivity and display limitations. Always use `chrome-devtools-mcp` tools or headless Playwright test runner (`AGENT=1 npx playwright test ...`) for browser interactions, inspection, and verification rather than `browser_subagent`.
-
-Reminder: Always run lint, typecheck, test, and format before proposing commits or pushes.

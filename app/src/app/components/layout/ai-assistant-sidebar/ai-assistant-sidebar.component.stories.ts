@@ -101,12 +101,7 @@ const meta: Meta<AiAssistantSidebarComponent> = {
     component: AiAssistantSidebarComponent,
     tags: ['autodocs'],
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({
@@ -161,8 +156,8 @@ export const Collapsed: Story = {
         })
     ],
     play: async ({ canvasElement }) => {
-        const rootDiv = canvasElement.firstElementChild as HTMLElement;
-        await expect(rootDiv.classList.contains('translate-x-full')).toBe(true);
+        const panel = canvasElement.querySelector('.translate-x-full');
+        await expect(panel).not.toBeNull();
     }
 };
 

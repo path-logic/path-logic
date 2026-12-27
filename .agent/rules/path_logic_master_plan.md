@@ -10,8 +10,8 @@ trigger: always_on
 
 ### **1.1 Technical Guardrails**
 
-- **Framework:** Angular 21, TypeScript (Strict), Tailwind CSS.
-- **State Management:** Zustand with Immer middleware for immutable ledger updates.
+- **Framework:** Angular 21, TypeScript (Strict), PrimeNG 21, Tailwind CSS, Lucide Angular.
+- **State Management:** Angular 21 Signals (`LedgerStore`) for reactive, immutable ledger updates.
 - **Persistence:** Local-first SQLite (via SQL.js/WASM).
 - **Security:** AES-GCM 256-bit client-side encryption via Web Crypto API.
 - **Storage Strategy:** User-Owned Data (BYOS). The app interacts with Google Drive (appDataFolder) or iCloud (CloudKit) via a Provider Pattern.
@@ -21,13 +21,7 @@ trigger: always_on
 
 ### **1.2 Mandatory AI Verification Protocol**
 
-Before performing any `commit` and `push`, the AI agent MUST follow this exact verification sequence:
-
-1.  **Static Analysis**: Run `npm run lint` and `npm run typecheck` (or `make lint` and `make typecheck`).
-2.  **Testing**: Run the full unit/integration/component/e2e test suites (`npm run test` or `make test`).
-3.  **Formatting**: Run `npm run format` (or `make format`).
-
-Only after ALL steps complete successfully is the agent permitted to generate a comprehensive commit message and perform the push. Failure in any step blocks the commit.
+Follow global `AGENTS.md` §1 (static analysis, tests, and formatting) and §2 (PR-First Workflow & Dev Deployment — never push directly to `develop` or single-branch `main`).
 
 ## **2\. Functional & Technical Specifications**
 
@@ -64,13 +58,13 @@ This is the "Forward-Looking" differentiator.
 ### **Week 1: The Domain Layer (Core Engine)**
 
 - **Primary Task:** Framework-agnostic TypeScript logic.
-- **Deliverable:** src/core/TransactionEngine.ts and src/core/QIFParser.ts.
+- **Deliverable:** `app/src/app/core/TransactionEngine.ts` and `app/src/app/core/QIFParser.ts`.
 - **Validation:** 100% test coverage on split-validation and projection math.
 
 ### **Week 2: The Interface (High-Density Ledger)**
 
 - **Primary Task:** Build the "Bloomberg" style UI.
-- **Deliverable:** A virtualized ledger using TanStack Table and shadcn/ui.
+- **Deliverable:** A virtualized ledger using PrimeNG 21 + Tailwind CSS + Lucide Angular.
 - **UX Goal:** Keyboard-first navigation (Arrow keys for rows, 'Enter' to edit).
 
 ### **Week 3: Ownership (Storage & Security)**
@@ -81,20 +75,20 @@ This is the "Forward-Looking" differentiator.
 
 ### **Week 4: Deployment & Polish**
 
-- **Primary Task:** Vercel deployment and PWA setup.
+- **Primary Task:** Firebase Hosting (`firebase.json`, `.firebaserc`) deployment and PWA setup.
 - **Deliverable:** A production-ready URL. Setup of a "Demo Mode" with mock data for recruiters.
 
 ## **4\. Open Source & IP Strategy**
 
-- **Public Repo:** @path-logic/core. Contains the framework-agnostic engine, QIF parser, and math utilities. (Demonstrates "Principal" library-building skills).
-- **Private Repo:** path-logic-app. Contains the Angular 21 UI, the Google/Apple API keys, and the branding. (Protects your IP and commercial potential).
+- **Core Domain (`app/src/app/core/`):** Contains the framework-agnostic engine, QIF parser, and math utilities. (Demonstrates "Principal" library-building skills).
+- **Web App (`app/`):** Contains the Angular 21 UI, the Google/Apple integrations, and the branding. (Protects your IP and commercial potential).
 
 ## **5\. Multi-Platform Expansion (React Native)**
 
 ### **5.1 Platform Strategy**
 
-- **Phase 1 (Web PWA)**: Prove the core engine and UX. Deploy to Vercel.
-- **Phase 2 (React Native)**: Create `apps/mobile` in the monorepo. Import the exact same `@path-logic/core`.
+- **Phase 1 (Web PWA)**: Prove the core engine and UX. Deploy to Firebase Hosting (`firebase.json`, `.firebaserc`).
+- **Phase 2 (React Native)**: Create a mobile app workspace alongside `app/` and `e2e/`. Share the exact same `app/src/app/core/` domain logic.
 - **Phase 3 (Platform Adapters)**: Implement native storage providers.
 
 ### **5.2 CloudKit JS Constraints (Web)**

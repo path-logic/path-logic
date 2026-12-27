@@ -31,7 +31,7 @@
             <div class="flex items-center gap-1">
                 <button
                     (click)="handleDisable()"
-                    class="p-1 hover:bg-surface-100 rounded-sm text-surface-500/80 hover:text-primary transition-colors cursor-pointer"
+                    class="p-1 hover:bg-surface-100 rounded-sm text-surface-600 hover:text-primary transition-colors cursor-pointer"
                     title="Disable Guide"
                     aria-label="Disable Intelligence Guide"
                 >
@@ -39,7 +39,7 @@
                 </button>
                 <button
                     (click)="handleClose()"
-                    class="p-1 hover:bg-surface-100 rounded-sm text-surface-500/80 hover:text-surface-800 transition-colors cursor-pointer"
+                    class="p-1 hover:bg-surface-100 rounded-sm text-surface-600 hover:text-surface-800 transition-colors cursor-pointer"
                     aria-label="Close Guide"
                 >
                     <i class="pi pi-times text-xs"></i>
@@ -63,7 +63,7 @@
 
             @if (activeGuide()?.tips && (activeGuide()?.tips)!.length > 0) {
                 <div class="space-y-2 pt-2 border-t border-surface-200/20">
-                    <span class="text-[9px] font-black uppercase tracking-widest text-primary/60">
+                    <span class="text-[9px] font-black uppercase tracking-widest text-primary">
                         Pro Tips
                     </span>
                     <ul class="space-y-1.5">
@@ -82,7 +82,7 @@
         <div
             class="bg-surface-100/30 px-4 py-2 flex justify-between items-center border-t border-surface-200/20"
         >
-            <span class="text-[9px] font-bold uppercase text-surface-500/80 italic">
+            <span class="text-[9px] font-bold uppercase text-surface-600 italic">
                 Serialized Context Engine
             </span>
             <span class="text-[9px] font-black text-primary/70">LVL 4.2</span>

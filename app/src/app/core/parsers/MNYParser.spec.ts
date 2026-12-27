@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AccountType, QifClearedStatus } from '../domain/types';
 import {
@@ -15,7 +17,10 @@ import {
 } from './MNYParser';
 
 const SAMPLE_MNY_PATH: string = '/mnt/c/Program Files (x86)/Microsoft Money Plus/sample.mny';
-const PETER_MNY_PATH: string = '/home/pete/projects/path-logic/scratch/Peter.mny';
+const PETER_MNY_PATH: string = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../../../../scratch/Peter.mny'
+);
 
 function toHex(bytes: Uint8Array): string {
     return Array.from(bytes)

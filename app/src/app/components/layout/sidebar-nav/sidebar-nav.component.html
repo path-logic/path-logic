@@ -134,7 +134,10 @@
                                         '. Click to switch to ' +
                                         (sidebarContext.navPosition() === 'top' ? 'bottom' : 'top')
                                     "
-                                    aria-label="Toggle Navigation Position"
+                                    [attr.aria-label]="
+                                        sidebarContext.navPosition() +
+                                        ' — Toggle Navigation Position'
+                                    "
                                 >
                                     <i
                                         class="pi text-[8px]"
@@ -318,7 +321,15 @@
             <button
                 type="button"
                 (click)="toggleUserMenu()"
-                aria-label="User Account Menu"
+                [attr.aria-label]="
+                    isCollapsed()
+                        ? (userPhotoUrl() ? '' : userInitial() + ' ') + 'User Account Menu'
+                        : (userPhotoUrl() ? '' : userInitial() + ' ') +
+                          userName() +
+                          ' ' +
+                          (userEmail() || 'Encrypted Vault') +
+                          ' — User Account Menu'
+                "
                 [title]="userName()"
                 [attr.aria-expanded]="showUserMenu()"
                 class="w-full rounded-xl flex items-center hover:bg-surface-100 dark:hover:bg-surface-800/80 transition-all text-left cursor-pointer border border-transparent hover:border-surface-200 dark:hover:border-surface-700 bg-transparent shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -342,7 +353,9 @@
                             class="w-full h-full object-cover"
                         />
                     } @else {
-                        <span class="text-xs font-bold text-primary">{{ userInitial() }}</span>
+                        <span aria-hidden="true" class="text-xs font-bold text-primary">{{
+                            userInitial()
+                        }}</span>
                     }
                 </div>
 

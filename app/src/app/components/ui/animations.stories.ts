@@ -134,7 +134,7 @@ import { expect, userEvent, within } from 'storybook/test';
                     </h2>
                     <button
                         (click)="triggerReplay()"
-                        class="px-3 py-1.5 bg-primary hover:bg-primary/95 text-[10px] font-black uppercase tracking-widest rounded-sm active:scale-95 transition-all outline-none"
+                        class="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-[10px] font-black uppercase tracking-widest rounded-sm active:scale-95 transition-all outline-none"
                     >
                         Replay Animations
                     </button>
@@ -260,6 +260,9 @@ const meta: Meta<AnimationDemoComponent> = {
     ],
     parameters: {
         layout: 'fullscreen'
+    },
+    globals: {
+        theme: 'dark'
     }
 };
 

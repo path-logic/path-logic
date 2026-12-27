@@ -24,10 +24,14 @@ import { definePreset } from '@primeuix/themes';
 const PremiumPreset = definePreset(Lara, {
     semantic: {
         primary: environment.theme.primary,
-        // Override PrimeNG's default emerald success color to use our brand palette instead
-        success: environment.theme.success,
         colorScheme: {
             light: {
+                primary: {
+                    color: '{primary.700}',
+                    contrastColor: '#ffffff',
+                    hoverColor: '{primary.800}',
+                    activeColor: '{primary.900}'
+                },
                 surface: {
                     0: '#ffffff',
                     50: '#f8fafc',
@@ -44,6 +48,12 @@ const PremiumPreset = definePreset(Lara, {
                 }
             },
             dark: {
+                primary: {
+                    color: '{primary.400}',
+                    contrastColor: '#0f172a',
+                    hoverColor: '{primary.300}',
+                    activeColor: '{primary.200}'
+                },
                 surface: {
                     0: '#1e293b',
                     50: '#0f172a',

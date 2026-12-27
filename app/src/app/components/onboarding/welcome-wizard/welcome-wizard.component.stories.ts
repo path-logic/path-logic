@@ -29,7 +29,9 @@ const mockImportService = {
 };
 
 const mockRouter = {
-    navigate: async () => true
+    navigate: async () => true,
+    setUpLocationChangeListener: () => undefined,
+    resetRootComponentType: () => undefined
 };
 
 const meta: Meta<WelcomeWizardComponent> = {
@@ -46,9 +48,7 @@ const meta: Meta<WelcomeWizardComponent> = {
             ]
         })
     ],
-    parameters: {
-        a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } }
-    }
+    parameters: {}
 };
 
 export default meta;

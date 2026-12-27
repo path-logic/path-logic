@@ -73,6 +73,9 @@ const meta: Meta<ComboSettingsComponent> = {
     parameters: {
         layout: 'fullscreen'
     },
+    globals: {
+        theme: 'dark'
+    },
     decorators: [
         applicationConfig({
             providers: [

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { RouterLink } from '@angular/router';
 import type { IAccount } from '@core';
 import { AccountType, Money } from '@core';
+import type { ChartData, ChartDataset, ChartOptions, TooltipItem } from 'chart.js';
 import { UIChart } from 'primeng/chart';
 
 import {
@@ -330,7 +331,7 @@ export class AccountSparklineCardComponent {
         return this.isFullWidth() && this.activeTelemetry() !== null && !this.isZeroFlatChart();
     });
 
-    readonly heroChartData = computed(() => {
+    readonly heroChartData = computed((): ChartData<'line', Array<number | null>, string> => {
         const series = this.activeTelemetry();
         if (!series) {
             return { labels: [], datasets: [] };
@@ -351,7 +352,7 @@ export class AccountSparklineCardComponent {
             ...tailPoints.map(() => null)
         ];
 
-        const datasets: Array<Record<string, unknown>> = [
+        const datasets: Array<ChartDataset<'line', Array<number | null>>> = [
             {
                 label: this.isCredit()
                     ? 'Balance Due'
@@ -413,7 +414,7 @@ export class AccountSparklineCardComponent {
         return { labels, datasets };
     });
 
-    readonly heroChartOptions = computed(() => {
+    readonly heroChartOptions = computed((): ChartOptions<'line'> => {
         const series = this.activeTelemetry();
         return {
             maintainAspectRatio: false,
@@ -434,12 +435,8 @@ export class AccountSparklineCardComponent {
                     bodyFont: { size: 10 },
                     padding: 8,
                     callbacks: {
-                        label: (context: {
-                            datasetIndex: number;
-                            dataIndex: number;
-                            raw: number | null;
-                        }): string => {
-                            if (context.raw === null || context.raw === undefined) {
+                        label: (context: TooltipItem<'line'>): string => {
+                            if (typeof context.raw !== 'number') {
                                 return '';
                             }
                             const formattedBal = Money.formatCurrency(

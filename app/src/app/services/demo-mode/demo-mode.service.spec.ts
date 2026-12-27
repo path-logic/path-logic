@@ -5,16 +5,8 @@ import * as path from 'path';
 import initSqlJs from 'sql.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { saveLocalSnapshotMock } = vi.hoisted(() => ({
-    saveLocalSnapshotMock: vi.fn().mockResolvedValue(undefined)
-}));
-
-vi.mock('../../lib/storage/LocalPersistenceAdapter', () => ({
-    saveLocalSnapshot: saveLocalSnapshotMock
-}));
-
 import { resetDatabase } from '../../lib/storage/SQLiteAdapter';
-import { LedgerStore } from '../ledger-store/ledger.store';
+import { LEDGER_LOCAL_PERSISTENCE_OPS, LedgerStore } from '../ledger-store/ledger.store';
 import { DemoModeService } from './demo-mode.service';
 
 const wasmPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
@@ -23,8 +15,10 @@ const wasmBinary = fs.readFileSync(wasmPath);
 describe('DemoModeService', () => {
     let service: DemoModeService;
     let ledgerStore: LedgerStore;
+    const saveLocalSnapshotMock = vi.fn().mockResolvedValue(undefined);
 
     beforeEach(() => {
+        saveLocalSnapshotMock.mockClear();
         if (typeof window !== 'undefined') {
             (window as unknown as Record<string, unknown>)['initSqlJs'] = () =>
                 initSqlJs({
@@ -37,7 +31,14 @@ describe('DemoModeService', () => {
         resetDatabase();
 
         TestBed.configureTestingModule({
-            providers: [LedgerStore, DemoModeService]
+            providers: [
+                LedgerStore,
+                DemoModeService,
+                {
+                    provide: LEDGER_LOCAL_PERSISTENCE_OPS,
+                    useValue: { saveLocalSnapshot: saveLocalSnapshotMock }
+                }
+            ]
         });
 
         ledgerStore = TestBed.inject(LedgerStore);

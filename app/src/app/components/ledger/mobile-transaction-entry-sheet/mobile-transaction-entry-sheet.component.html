@@ -8,11 +8,11 @@
     position="bottom"
     maskStyleClass="mobile-bottom-sheet-mask"
     styleClass="mobile-bottom-sheet overflow-hidden rounded-t-3xl border-t border-brand-border bg-brand-surface text-content-primary shadow-2xl max-h-[94dvh] flex flex-col z-50"
-    ariaLabel="Transaction Entry Sheet"
+    header="Transaction Entry Sheet"
     appendTo="body"
 >
     <!-- Header with Drag Handle, Clear Cancel & Quick Save Actions -->
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex flex-col items-center w-full relative pt-2 pb-1 bg-brand-surface">
             <div class="w-12 h-1.5 rounded-full bg-surface-300 dark:bg-surface-700 mb-2.5"></div>
             <div class="flex items-center justify-between w-full px-1">
@@ -27,7 +27,7 @@
                 </button>
 
                 <h2
-                    id="mobile-tx-sheet-title"
+                    [id]="ariaLabelledBy"
                     class="text-xs font-bold uppercase tracking-wider text-content-primary"
                 >
                     {{ currentTransaction() ? 'Edit Transaction' : 'New Transaction' }}
@@ -246,7 +246,7 @@
                         </button>
                     </div>
 
-                    <p-autoComplete
+                    <p-autocomplete
                         inputId="mobile-category"
                         [ngModel]="selectedCategory()"
                         (ngModelChange)="selectedCategory.set($event)"
@@ -260,8 +260,9 @@
                         styleClass="w-full"
                         inputStyleClass="w-full min-h-[44px] text-xs px-3.5 bg-brand-base border border-brand-border text-content-primary rounded-xl focus:ring-2 focus:ring-primary focus:outline-none placeholder:text-content-muted"
                         [dropdown]="true"
+                        dropdownAriaLabel="Show category suggestions"
                         appendTo="body"
-                    ></p-autoComplete>
+                    ></p-autocomplete>
                 </div>
             }
 

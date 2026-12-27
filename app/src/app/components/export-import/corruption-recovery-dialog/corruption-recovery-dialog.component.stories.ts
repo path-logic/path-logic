@@ -17,12 +17,7 @@ const meta: Meta<CorruptionRecoveryDialogComponent> = {
     ],
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'centered'
     }
 };
 

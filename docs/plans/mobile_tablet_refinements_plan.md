@@ -6,7 +6,7 @@ This plan operationalizes the approved refinements to Path Logic's responsive ar
 
 1. **Phase 1: QIF / CSV Import Clean Removal on Small Viewports (`< 768px`)**:
     - Completely omit QIF/CSV import triggers, buttons, and dialogs from the DOM on Small viewports (`< 768px`) via `@if (isMediumOrLarge())`.
-    - Update [`docs/specs/viewport_feature_matrix.md`](file:///home/pete/projects/path-logic/docs/specs/viewport_feature_matrix.md).
+    - Update [`docs/specs/viewport_feature_matrix.md`](../specs/viewport_feature_matrix.md).
 2. **Phase 2: Dedicated Routed Full-Page Split Transaction Editor for Mobile**:
     - Create a dedicated mobile route (`/accounts/:accountId/transactions/:transactionId/splits` or `/transactions/:id/splits`).
     - Deliver an unconstrained, vertical thumb-friendly editing experience with dynamic penny-perfect sum calculation, category search, deduction toggles, and 44px touch targets.
@@ -14,7 +14,7 @@ This plan operationalizes the approved refinements to Path Logic's responsive ar
 3. **Phase 3: First-Class Tablet Experience (`768px – 1023px`)**:
     - Audit and enforce touch-and-pointer optimization across Medium viewports: 48px+ table rows, 2-column dashboard grids, interactive 90-day cashflow area charts, Statement Reconciliation wizards, and Payee Merging dialogs.
 4. **Phase 4: Future Mobile Administrative Tools Backlog**:
-    - Documented in [`docs/plans/future_mobile_ideas.md`](file:///home/pete/projects/path-logic/docs/plans/future_mobile_ideas.md) for post-MVP validation.
+    - Documented in [`docs/plans/future_mobile_ideas.md`](./future_mobile_ideas.md) for post-MVP validation.
 
 ---
 
@@ -23,9 +23,9 @@ This plan operationalizes the approved refinements to Path Logic's responsive ar
 ### Phase 1: Clean Removal of QIF / CSV Import on Small Viewports
 
 - **Target Files**:
-    - [`AccountLedgerComponent`](file:///home/pete/projects/path-logic/app/src/app/components/ledger/account-ledger/account-ledger.component.html):
+    - [`AccountLedgerComponent`](../../app/src/app/components/ledger/account-ledger/account-ledger.component.html):
         - Wrap the "Import Statement / QIF" action button and `<express-import-dialog>` in `@if (isMediumOrLarge())`.
-    - [`SettingsPageComponent`](file:///home/pete/projects/path-logic/app/src/app/pages/settings/settings-page.component.html):
+    - [`SettingsPageComponent`](../../app/src/app/pages/settings/settings-page.component.html):
         - Wrap the "Import Database / QIF" section and `<app-import-dialog>` in `@if (isMediumOrLarge())`.
 - **Validation**:
     - Unit tests verifying that import buttons/dialogs are present on `>= 768px` and absent from the DOM on `< 768px`.

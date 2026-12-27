@@ -22,12 +22,11 @@
         "forceConsistentCasingInFileNames": true,
         "esModuleInterop": true,
         "skipLibCheck": true,
-        "baseUrl": ".",
         "paths": {
-            "@core": ["app/src/app/core/index.ts"],
-            "@core/*": ["app/src/app/core/*"],
-            "@feature-flags": ["app/src/app/feature-flags/index.ts"],
-            "@feature-flags/*": ["app/src/app/feature-flags/*"]
+            "@core": ["./app/src/app/core/index.ts"],
+            "@core/*": ["./app/src/app/core/*"],
+            "@feature-flags": ["./app/src/app/feature-flags/index.ts"],
+            "@feature-flags/*": ["./app/src/app/feature-flags/*"]
         }
     },
     "exclude": ["node_modules", "tmp"]

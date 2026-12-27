@@ -4,7 +4,9 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig, moduleMetadata } from '@storybook/angular';
 import { expect, within } from 'storybook/test';
 
+import { AuthService } from '../../../../services/auth/auth.service';
 import { LedgerStore } from '../../../../services/ledger-store/ledger.store';
+import { SyncService } from '../../../../services/sync/sync.service';
 import { QifTestComponent } from './qif-test.component';
 
 const mockCategories = signal([
@@ -14,7 +16,32 @@ const mockCategories = signal([
 
 const mockLedgerStore = {
     categories: mockCategories,
+    accounts: signal([]),
+    transactions: signal([]),
+    schedules: signal([]),
+    payees: signal([]),
+    syncConflicts: signal([]),
+    isInitialized: signal(true),
+    isLoading: signal(false),
+    isDirty: signal(false),
+    syncStatus: signal('synced'),
+    authError: signal(false),
+    hasLocalFallback: signal(true),
     getCategoryAlias: (alias: string) => (alias.toLowerCase() === 'food' ? 'cat-1' : null)
+};
+
+const mockAuthService = {
+    currentUser: signal({ displayName: 'Dev Engineer', email: 'dev@example.com', photoURL: null }),
+    accessToken: signal<string | null>(null),
+    isLoggedIn: signal(true),
+    isInitializing: signal(false),
+    signInWithGoogle: async () => undefined,
+    signOut: async () => undefined
+};
+
+const mockSyncService = {
+    isSyncing: signal(false),
+    getSyncStatus: () => ({ lastSyncTime: 1700000000000 })
 };
 
 const meta: Meta<QifTestComponent> = {
@@ -26,7 +53,12 @@ const meta: Meta<QifTestComponent> = {
             imports: []
         }),
         applicationConfig({
-            providers: [provideRouter([]), { provide: LedgerStore, useValue: mockLedgerStore }]
+            providers: [
+                provideRouter([]),
+                { provide: LedgerStore, useValue: mockLedgerStore },
+                { provide: AuthService, useValue: mockAuthService },
+                { provide: SyncService, useValue: mockSyncService }
+            ]
         })
     ]
 };

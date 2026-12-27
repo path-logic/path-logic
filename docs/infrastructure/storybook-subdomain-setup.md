@@ -72,7 +72,7 @@ The application uses `NEXT_PUBLIC_VERCEL_ENV` to enable cross-subdomain sessions
 
 ### Implementation Status
 
-The [auth.ts](file:///home/pete/projects/path-logic/apps/web/src/lib/auth.ts) is already configured to support this:
+The `apps/web/src/lib/auth.ts` file (legacy Next.js path) is already configured to support this:
 
 ```typescript
 // Enabled for both Production and Preview slots on Vercel

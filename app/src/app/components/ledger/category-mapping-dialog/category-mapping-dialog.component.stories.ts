@@ -88,6 +88,20 @@ export const ClickBackgroundCategorize: Story = {
 };
 
 export const AiNotConfigured: Story = {
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: GeminiService,
+                    useValue: {
+                        hasKey: () => false,
+                        apiKey: () => null,
+                        generateContent: async () => ''
+                    }
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }) => {
         const dialogEl = document.querySelector('.p-dialog') || canvasElement;
         const body = within(dialogEl as HTMLElement);

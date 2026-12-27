@@ -8,12 +8,7 @@ const meta: Meta<SecurityOverlayComponent> = {
     component: SecurityOverlayComponent,
     tags: ['autodocs'],
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     args: {
         isVisible: false

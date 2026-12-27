@@ -4,15 +4,19 @@
     [closable]="!isProcessing()"
     [style]="{ width: '500px' }"
     styleClass="penny-dialog express-import-dialog"
-    ariaLabel="Express Import"
+    header="Import Review"
+    closeAriaLabel="Close dialog"
     appendTo="body"
 >
     <!-- ═══════════════════════════════════ HEADER ═══════════════════════════════ -->
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-center gap-3">
             <i class="pi pi-exclamation-circle text-2xl text-primary"></i>
             <div>
-                <h2 class="uppercase font-black tracking-widest text-primary text-xl m-0">
+                <h2
+                    [id]="ariaLabelledBy"
+                    class="uppercase font-black tracking-widest text-primary text-xl m-0"
+                >
                     Import Review
                 </h2>
                 <p

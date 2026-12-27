@@ -19,13 +19,7 @@ const meta: Meta<ModelUpgradeBannerComponent> = {
     title: 'Layout/ModelUpgradeBannerComponent',
     component: ModelUpgradeBannerComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     decorators: [
         applicationConfig({
             providers: [{ provide: LlmService, useValue: createMockLlmService() }]

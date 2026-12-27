@@ -268,11 +268,13 @@
 
                                     <div class="space-y-1.5">
                                         <label
+                                            [attr.for]="'promo-type-' + $index"
                                             class="text-[10px] font-bold uppercase text-surface-500 block"
                                         >
                                             Offer Type
                                         </label>
                                         <select
+                                            [id]="'promo-type-' + $index"
                                             [(ngModel)]="promo.promoType"
                                             [ngModelOptions]="{ standalone: true }"
                                             class="w-full h-9 px-3 bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg text-xs capitalize"
@@ -287,11 +289,13 @@
 
                                     <div class="space-y-1.5">
                                         <label
+                                            [attr.for]="'promo-apr-' + $index"
                                             class="text-[10px] font-bold uppercase text-surface-500 block"
                                         >
                                             Promo APR (%)
                                         </label>
                                         <input
+                                            [id]="'promo-apr-' + $index"
                                             type="number"
                                             step="0.01"
                                             [(ngModel)]="promo.aprPercent"
@@ -302,11 +306,13 @@
 
                                     <div class="space-y-1.5">
                                         <label
+                                            [attr.for]="'promo-end-' + $index"
                                             class="text-[10px] font-bold uppercase text-surface-500 block"
                                         >
                                             Expires On
                                         </label>
                                         <input
+                                            [id]="'promo-end-' + $index"
                                             type="date"
                                             [(ngModel)]="promo.endDate"
                                             [ngModelOptions]="{ standalone: true }"
@@ -316,11 +322,13 @@
 
                                     <div class="space-y-1.5">
                                         <label
+                                            [attr.for]="'promo-post-apr-' + $index"
                                             class="text-[10px] font-bold uppercase text-surface-500 block"
                                         >
                                             Post-Promo APR (%)
                                         </label>
                                         <input
+                                            [id]="'promo-post-apr-' + $index"
                                             type="number"
                                             step="0.01"
                                             [(ngModel)]="promo.postPromoAprPercent"

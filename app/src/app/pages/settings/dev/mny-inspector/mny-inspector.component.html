@@ -1,7 +1,5 @@
 <shell>
-    <div
-        class="w-full max-w-[1800px] mx-auto px-4 py-5 sm:px-6 space-y-4 animate-in fade-in duration-300"
-    >
+    <div class="w-full max-w-[1800px] mx-auto px-4 py-5 sm:px-6 space-y-4">
         <!-- Header & Navigation -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-1">
@@ -33,7 +31,7 @@
                 }
                 <a
                     routerLink="/settings/dev"
-                    class="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 w-fit"
+                    class="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white transition-colors px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 w-fit"
                 >
                     ← Back to Dev Tools
                 </a>
@@ -980,7 +978,7 @@
                                 <table class="w-full text-left border-collapse text-xs">
                                     <thead class="sticky top-0 bg-white dark:bg-slate-900">
                                         <tr
-                                            class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-400"
+                                            class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300"
                                         >
                                             <th class="py-2 px-3">Canonical Name</th>
                                             <th class="py-2 px-3">MS Money List</th>
@@ -1131,7 +1129,7 @@
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="sticky top-0 bg-white dark:bg-slate-900">
                                     <tr
-                                        class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-400"
+                                        class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300"
                                     >
                                         <th class="py-2 px-3">hpay</th>
                                         <th class="py-2 px-3">Raw Name (szFull)</th>
@@ -1145,7 +1143,9 @@
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
                                     @for (r of pagedRawPayeeRows(); track r.mnyPayeeId) {
                                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                            <td class="py-2 px-3 font-mono text-slate-400">
+                                            <td
+                                                class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300"
+                                            >
                                                 {{ r.mnyPayeeId }}
                                             </td>
                                             <td
@@ -1266,7 +1266,7 @@
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="sticky top-0 bg-white dark:bg-slate-900">
                                 <tr
-                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-400"
+                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300"
                                 >
                                     <th class="py-2 px-3">hcat</th>
                                     <th class="py-2 px-3">Full Hierarchy Path</th>
@@ -1280,7 +1280,9 @@
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
                                 @for (c of filteredCategories(); track c.mnyCategoryId) {
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                        <td class="py-2 px-3 font-mono text-slate-400">
+                                        <td
+                                            class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300"
+                                        >
                                             {{ c.mnyCategoryId }}
                                         </td>
                                         <td
@@ -1366,7 +1368,7 @@
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="sticky top-0 bg-white dark:bg-slate-900">
                                 <tr
-                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-400"
+                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300"
                                 >
                                     <th class="py-2 px-3">hbillHead</th>
                                     <th class="py-2 px-3">Payee</th>
@@ -1381,7 +1383,9 @@
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
                                 @for (b of filteredRecurringBills(); track b.mnyBillHeadId) {
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                        <td class="py-2 px-3 font-mono text-slate-400">
+                                        <td
+                                            class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300"
+                                        >
                                             {{ b.mnyBillHeadId }}
                                         </td>
                                         <td
@@ -1475,7 +1479,7 @@
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="sticky top-0 bg-white dark:bg-slate-900">
                                 <tr
-                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-400"
+                                    class="border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300"
                                 >
                                     <th class="py-2 px-3">hacct</th>
                                     <th class="py-2 px-3">Account Name</th>
@@ -1489,7 +1493,9 @@
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
                                 @for (a of filteredAccounts(); track a.mnyAccountId) {
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                        <td class="py-2 px-3 font-mono text-slate-400">
+                                        <td
+                                            class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300"
+                                        >
                                             {{ a.mnyAccountId }}
                                         </td>
                                         <td

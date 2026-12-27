@@ -55,11 +55,11 @@ Technical, financial, or security terms that a general audience may not know MUS
 
 ## 3. Color System — Dual Theme
 
-Path Logic supports **two themes**: Dark (default) and Light. The user can toggle between them. Both themes must maintain the same information density and visual hierarchy.
+Path Logic supports **two themes**: Dark and Light, with **System** preference as the first-load default and Dark as the primary/fallback aesthetic. The user can toggle between them. Both themes must maintain the same information density and visual hierarchy.
 
-### 3.1 Dark Theme (Default)
+### 3.1 Dark Theme (Primary / Fallback Aesthetic)
 
-The primary aesthetic: deep obsidian, terminal-grade, pro-audio software. Sharp contrast without eye fatigue during long reconciliation sessions.
+The primary/fallback aesthetic (System preference is the default on first load; see §3.4): deep obsidian, terminal-grade, pro-audio software. Sharp contrast without eye fatigue during long reconciliation sessions.
 
 #### Backgrounds & Surfaces
 
@@ -110,7 +110,7 @@ These colors are used identically in both themes unless a specific override is n
 | `status-neg`    | `#EF4444` | Crimson. Outflows, expenses, negative balances, debits.        |
 | `status-warn`   | `#F59E0B` | Amber. Unreconciled transactions, budget alerts.               |
 
-> **Light theme override:** In light mode, `status-pos` and `status-neg` may be darkened slightly (e.g., `#059669` and `#DC2626`) to maintain WCAG AA contrast against white/off-white backgrounds.
+> **Light theme override:** In light mode, `status-pos` and `status-neg` may be darkened slightly (e.g., `#059669` and `#DC2626`) to maintain WCAG 2.2 AA contrast against white/off-white backgrounds.
 
 ### 3.4 Theme Implementation Rules
 
@@ -179,13 +179,13 @@ Path Logic rejects consumer whitespace in favor of **high-density utility**.
 
 ## 7. Accessibility (A11y)
 
-| Rule                   | Detail                                                                                                                                                                                    |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Color Independence** | NEVER rely on color alone to convey financial data. Positive numbers get a `+` prefix. Negative numbers get a `-` prefix or parentheses `()`.                                             |
-| **Contrast Ratios**    | All text must meet **WCAG 2.1 AA** minimum (4.5:1 for normal text, 3:1 for large text). Verify in both dark and light themes.                                                             |
-| **Focus Rings**        | Mandatory. Use a sharp `2px solid #8B5CF6` (Electric Violet) offset outline on all focusable elements. NEVER set `outline: none` without providing an equivalent visible focus indicator. |
-| **ARIA Labels**        | All icon-only buttons must have `aria-label`. All data tables must have proper `role`, `aria-sort`, and column headers.                                                                   |
-| **Reduced Motion**     | Respect `prefers-reduced-motion: reduce`. Disable all non-essential animations when this media query matches.                                                                             |
+| Rule                   | Detail                                                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Color Independence** | NEVER rely on color alone to convey financial data. Positive numbers get a `+` prefix. Negative numbers get a `-` prefix or parentheses `()`.                                               |
+| **Contrast Ratios**    | All text must meet **WCAG 2.2 AA** minimum (4.5:1 for normal text, 3:1 for large text), with WCAG 2.2 AA focus visibility and target-size compliance. Verify in both dark and light themes. |
+| **Focus Rings**        | Mandatory. Use a sharp `2px solid #8B5CF6` (Electric Violet) offset outline on all focusable elements. NEVER set `outline: none` without providing an equivalent visible focus indicator.   |
+| **ARIA Labels**        | All icon-only buttons must have `aria-label`. All data tables must have proper `role`, `aria-sort`, and column headers.                                                                     |
+| **Reduced Motion**     | Respect `prefers-reduced-motion: reduce`. Disable all non-essential animations when this media query matches.                                                                               |
 
 ---
 
@@ -207,8 +207,8 @@ When generating Angular components, services, or templates for Path Logic, the f
 
 - **Framework:** Angular 21, standalone components, Signals-based state.
 - **Styling:** Tailwind CSS utility classes. Reference design tokens defined in the Tailwind config — never hardcode hex values.
-- **State:** Zustand with Immer middleware for the ledger store. Angular Signals for component-level reactivity.
+- **State:** Angular 21 Signals (`LedgerStore`) for application and component-level reactivity.
 - **Math:** Use integer-based arithmetic (cents) or `Big.js` for all financial calculations. Floating-point (`number * number`) is FORBIDDEN for money.
 - **Encryption:** AES-GCM 256-bit via Web Crypto API. Never store plaintext financial data in cloud storage.
-- **Testing:** All business logic in `@path-logic/core` must have comprehensive unit tests. Use descriptive `describe`/`it` blocks.
+- **Testing:** All business logic in `app/src/app/core/` must have comprehensive unit tests. Use descriptive `describe`/`it` blocks.
 - **Documentation:** Follow the project's existing JSDoc patterns. All public APIs must be documented.

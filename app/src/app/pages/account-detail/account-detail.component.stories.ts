@@ -255,12 +255,7 @@ const meta: Meta<AccountDetailComponent> = {
     component: AccountDetailComponent,
     tags: ['autodocs'],
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({

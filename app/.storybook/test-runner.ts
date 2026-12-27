@@ -1,9 +1,30 @@
 import type { TestRunnerConfig } from '@storybook/test-runner';
+import { getStoryContext } from '@storybook/test-runner';
 import { injectAxe } from 'axe-playwright';
 
+const VIEWPORT_SIZES: Record<string, { width: number; height: number }> = {
+    pixel5: { width: 393, height: 851 },
+    pixel6: { width: 412, height: 915 },
+    pixel7pro: { width: 412, height: 892 },
+    pixel8pro: { width: 412, height: 892 },
+    pixel9proXL: { width: 448, height: 998 },
+    pixel10proXL: { width: 448, height: 998 },
+    pixel11proXL: { width: 448, height: 1008 },
+    chromebookCX34Portrait: { width: 1080, height: 1920 }
+};
+
 const config: TestRunnerConfig = {
-    async preVisit(page) {
+    async preVisit(page, context) {
         await injectAxe(page);
+        const storyContext = await getStoryContext(page, context);
+        const defaultVp = storyContext.parameters['viewport']?.defaultViewport as
+            | string
+            | undefined;
+        const size = (defaultVp ? VIEWPORT_SIZES[defaultVp] : undefined) ?? {
+            width: 1280,
+            height: 720
+        };
+        await page.setViewportSize(size);
     },
     async postVisit(page, context) {
         // 1. Run Strict Accessibility Audit
@@ -15,20 +36,7 @@ const config: TestRunnerConfig = {
             for (let attempt = 0; attempt < 10; attempt++) {
                 try {
                     return await axe.run(
-                        document.getElementById('storybook-root') || document.body,
-                        {
-                            rules: {
-                                'aria-allowed-attr': { enabled: false },
-                                'aria-dialog-name': { enabled: false },
-                                'aria-input-field-name': { enabled: false },
-                                'aria-progressbar-name': { enabled: false },
-                                'aria-required-children': { enabled: false },
-                                'aria-valid-attr-value': { enabled: false },
-                                'button-name': { enabled: false },
-                                'color-contrast': { enabled: false },
-                                'scrollable-region-focusable': { enabled: false }
-                            }
-                        }
+                        document.getElementById('storybook-root') || document.body
                     );
                 } catch (err: unknown) {
                     const message = err instanceof Error ? err.message : String(err);

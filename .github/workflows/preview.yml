@@ -1,12 +1,23 @@
-# Deploy preview to Firebase Hosting on pull requests
+# Deploy preview to Firebase Hosting (staging) on pull requests
 name: Firebase Preview
 
 on: pull_request
+
+permissions:
+    checks: write
+    contents: read
+    id-token: write
+    pull-requests: write
+
+concurrency:
+    group: preview-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 
 jobs:
     preview:
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - uses: actions/checkout@v4
               with:
@@ -14,19 +25,26 @@ jobs:
 
             - uses: actions/setup-node@v4
               with:
-                  node-version: 22
+                  node-version: 24
                   cache: npm
 
-            - run: npm ci --force
+            - run: npm ci
 
-            # Build production web app
-            - run: npm run build
+            # Build staging web app (never target production from PR previews)
+            - run: npm run build-staging
 
-            # Deploy to preview channel (auto-generates preview URL)
+            - name: Authenticate to Google Cloud
+              id: auth
+              uses: google-github-actions/auth@v2
+              with:
+                  workload_identity_provider: projects/48071364929/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
+                  service_account: firebase-adminsdk-fbsvc@path-logic-staging.iam.gserviceaccount.com
+                  project_id: path-logic-staging
+
+            # Deploy to staging preview channel (auto-generates preview URL)
             - uses: FirebaseExtended/action-hosting-deploy@v0
               with:
                   repoToken: ${{ secrets.GITHUB_TOKEN }}
-                  firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-                  projectId: path-logic
+                  projectId: path-logic-staging
                   target: web
                   # No channelId = creates a preview channel automatically

@@ -2,6 +2,7 @@ import {
     computed,
     inject,
     Injectable,
+    InjectionToken,
     signal,
     type Signal,
     type WritableSignal
@@ -27,6 +28,28 @@ import {
     updateAccount
 } from '../../lib/storage/SQLiteAdapter';
 import { LedgerStore } from '../ledger-store/ledger.store';
+
+export interface IAccountAugmentationSqliteOps {
+    getDb: typeof getDb;
+    getAllAccounts: typeof getAllAccounts;
+    getAllTransactions: typeof getAllTransactions;
+    insertTransactions: typeof insertTransactions;
+    updateAccount: typeof updateAccount;
+}
+
+export const ACCOUNT_AUGMENTATION_SQLITE_OPS = new InjectionToken<IAccountAugmentationSqliteOps>(
+    'ACCOUNT_AUGMENTATION_SQLITE_OPS',
+    {
+        providedIn: 'root',
+        factory: (): IAccountAugmentationSqliteOps => ({
+            getDb,
+            getAllAccounts,
+            getAllTransactions,
+            insertTransactions,
+            updateAccount
+        })
+    }
+);
 
 /**
  * AI-assessed account operational health status.
@@ -198,6 +221,9 @@ const GENERIC_ACCOUNT_STOP_WORDS = new Set<string>([
 @Injectable({ providedIn: 'root' })
 export class AccountAugmentationService {
     private readonly ledgerStore = inject(LedgerStore);
+    private readonly sqliteOps: IAccountAugmentationSqliteOps = inject(
+        ACCOUNT_AUGMENTATION_SQLITE_OPS
+    );
 
     /** Latest post-import or workspace-wide AI intelligence report */
     readonly intelligenceReport: WritableSignal<IAccountIntelligenceReport | null> =
@@ -1039,9 +1065,9 @@ export class AccountAugmentationService {
         }
 
         if (allNewTransactions.length > 0) {
-            if (getDb() !== null) {
+            if (this.sqliteOps.getDb() !== null) {
                 try {
-                    insertTransactions(allNewTransactions);
+                    this.sqliteOps.insertTransactions(allNewTransactions);
                 } catch (err) {
                     console.error(
                         '[AccountAugmentation] Failed to insert augmented transactions:',
@@ -1061,9 +1087,9 @@ export class AccountAugmentationService {
                     pendingBalance: acct.pendingBalance + delta,
                     updatedAt: now
                 };
-                if (getDb() !== null) {
+                if (this.sqliteOps.getDb() !== null) {
                     try {
-                        updateAccount(updated);
+                        this.sqliteOps.updateAccount(updated);
                     } catch (err) {
                         console.error(
                             `[AccountAugmentation] Failed to update account ${acct.id}:`,
@@ -1227,9 +1253,9 @@ export class AccountAugmentationService {
 
         const netDelta: Cents = newTransactions.reduce((sum, tx) => sum + tx.totalAmount, 0);
 
-        if (getDb() !== null) {
+        if (this.sqliteOps.getDb() !== null) {
             try {
-                insertTransactions(newTransactions);
+                this.sqliteOps.insertTransactions(newTransactions);
             } catch (err) {
                 console.error('[AccountAugmentation] Failed to insert wizard transactions:', err);
                 throw err;
@@ -1246,9 +1272,9 @@ export class AccountAugmentationService {
                 pendingBalance: acct.pendingBalance + netDelta,
                 updatedAt: now
             };
-            if (getDb() !== null) {
+            if (this.sqliteOps.getDb() !== null) {
                 try {
-                    updateAccount(updated);
+                    this.sqliteOps.updateAccount(updated);
                 } catch (err) {
                     console.error(
                         `[AccountAugmentation] Failed to update account ${acct.id}:`,
@@ -1636,9 +1662,9 @@ export class AccountAugmentationService {
     }
 
     private safeGetAllAccounts(): Array<IAccount> {
-        if (getDb() === null) return [];
+        if (this.sqliteOps.getDb() === null) return [];
         try {
-            return getAllAccounts();
+            return this.sqliteOps.getAllAccounts();
         } catch (err) {
             console.error('[AccountAugmentation] Failed to query accounts:', err);
             return [];
@@ -1646,9 +1672,9 @@ export class AccountAugmentationService {
     }
 
     private safeGetAllTransactions(): Array<ITransaction> {
-        if (getDb() === null) return [];
+        if (this.sqliteOps.getDb() === null) return [];
         try {
-            return getAllTransactions();
+            return this.sqliteOps.getAllTransactions();
         } catch (err) {
             console.error('[AccountAugmentation] Failed to query transactions:', err);
             return [];

@@ -83,5 +83,7 @@ export const mockPostHogService = {
 };
 
 export const mockRouter = {
-    navigate: async (): Promise<boolean> => true
+    navigate: async (): Promise<boolean> => true,
+    setUpLocationChangeListener: (): undefined => undefined,
+    resetRootComponentType: (): undefined => undefined
 };

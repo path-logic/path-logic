@@ -79,13 +79,7 @@ const meta: Meta<AccountEditFormComponent> = {
     title: 'Accounts/AccountEditFormComponent',
     component: AccountEditFormComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     args: {
         accountData: MOCK_CHECKING_ACCOUNT
     }

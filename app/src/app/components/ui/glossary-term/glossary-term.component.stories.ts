@@ -6,13 +6,7 @@ const meta: Meta<GlossaryTermComponent> = {
     title: 'UI/GlossaryTerm',
     component: GlossaryTermComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     argTypes: {
         term: { control: 'text' },
         customDefinition: { control: 'text' }

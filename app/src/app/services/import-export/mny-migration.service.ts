@@ -1,5 +1,5 @@
 import type { WritableSignal } from '@angular/core';
-import { Injectable, NgZone, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, NgZone, inject, signal } from '@angular/core';
 import type {
     AccountType,
     IAccount,
@@ -53,12 +53,57 @@ import {
     type MnyWorkerOutboundMessage
 } from './mny-migration.types';
 
+export interface IMnyMigrationSqliteOps {
+    getAllAccounts: typeof getAllAccounts;
+    getAllCategories: typeof getAllCategories;
+    getAllPayees: typeof getAllPayees;
+    getAllRecurringSchedules: typeof getAllRecurringSchedules;
+    getAllTransactions: typeof getAllTransactions;
+    getAllUserSettings: typeof getAllUserSettings;
+    getDb: typeof getDb;
+    initDatabase: typeof initDatabase;
+    insertAccount: typeof insertAccount;
+    insertCategory: typeof insertCategory;
+    insertPayee: typeof insertPayee;
+    insertRecurringSchedule: typeof insertRecurringSchedule;
+    insertTransactions: typeof insertTransactions;
+    resetDatabase: typeof resetDatabase;
+    setUserSetting: typeof setUserSetting;
+    updateAccount: typeof updateAccount;
+}
+
+export const MNY_MIGRATION_SQLITE_OPS = new InjectionToken<IMnyMigrationSqliteOps>(
+    'MNY_MIGRATION_SQLITE_OPS',
+    {
+        providedIn: 'root',
+        factory: (): IMnyMigrationSqliteOps => ({
+            getAllAccounts,
+            getAllCategories,
+            getAllPayees,
+            getAllRecurringSchedules,
+            getAllTransactions,
+            getAllUserSettings,
+            getDb,
+            initDatabase,
+            insertAccount,
+            insertCategory,
+            insertPayee,
+            insertRecurringSchedule,
+            insertTransactions,
+            resetDatabase,
+            setUserSetting,
+            updateAccount
+        })
+    }
+);
+
 export type MnyWizardStep = 'drop' | 'unlock' | 'mode' | 'select' | 'migrating' | 'report';
 
 @Injectable({ providedIn: 'root' })
 export class MnyMigrationService {
     private readonly zone = inject(NgZone);
     private readonly ledgerStore = inject(LedgerStore);
+    private readonly sqliteOps: IMnyMigrationSqliteOps = inject(MNY_MIGRATION_SQLITE_OPS);
     private readonly aiEnhancer = inject(AiMnyEnhancerService, { optional: true });
     private readonly augmentationService = inject(AccountAugmentationService, { optional: true });
 
@@ -317,9 +362,9 @@ export class MnyMigrationService {
             if (currentOptions.mode === MnyMigrationMode.ReplaceWorkspace) {
                 this.currentTable.set('Resetting Workspace...');
                 let preservedSettings: Record<string, string> = {};
-                if (getDb()) {
+                if (this.sqliteOps.getDb()) {
                     try {
-                        preservedSettings = getAllUserSettings();
+                        preservedSettings = this.sqliteOps.getAllUserSettings();
                     } catch (settingsErr) {
                         console.warn(
                             '[MnyMigration] Failed to snapshot user settings:',
@@ -327,12 +372,12 @@ export class MnyMigrationService {
                         );
                     }
                 }
-                resetDatabase();
-                await initDatabase();
+                this.sqliteOps.resetDatabase();
+                await this.sqliteOps.initDatabase();
                 for (const [key, value] of Object.entries(preservedSettings)) {
                     if (key !== 'primary_account_id') {
                         try {
-                            setUserSetting(key, value);
+                            this.sqliteOps.setUserSetting(key, value);
                         } catch (restoreErr) {
                             console.warn(
                                 `[MnyMigration] Failed to restore setting "${key}":`,
@@ -341,9 +386,9 @@ export class MnyMigrationService {
                         }
                     }
                 }
-            } else if (!getDb()) {
+            } else if (!this.sqliteOps.getDb()) {
                 this.currentTable.set('Initializing Database...');
-                await initDatabase();
+                await this.sqliteOps.initDatabase();
             }
 
             // Step 2: Ingest Accounts
@@ -358,7 +403,7 @@ export class MnyMigrationService {
             const accountMap: Map<number, IAccount> = new Map<number, IAccount>();
             let existingAccounts: Array<IAccount> = [];
             try {
-                existingAccounts = getAllAccounts();
+                existingAccounts = this.sqliteOps.getAllAccounts();
             } catch (err) {
                 console.warn('Could not read existing accounts from SQLite:', err);
             }
@@ -368,7 +413,7 @@ export class MnyMigrationService {
                     .map((a: IAccount): [string, IAccount] => [a.name.toLowerCase(), a])
             );
 
-            const dbInstance = getDb();
+            const dbInstance = this.sqliteOps.getDb();
             const hasRunFn = Boolean(dbInstance && typeof dbInstance.run === 'function');
             if (hasRunFn) {
                 dbInstance?.run('BEGIN TRANSACTION');
@@ -410,7 +455,7 @@ export class MnyMigrationService {
                                 : {}),
                             ...(mnyAcct.loanDetails ? { loanDetails: mnyAcct.loanDetails } : {})
                         };
-                        insertAccount(newAcct);
+                        this.sqliteOps.insertAccount(newAcct);
                         targetAcct = newAcct;
                         accountsCreated++;
                     }
@@ -448,7 +493,7 @@ export class MnyMigrationService {
             const categoryMapByName: Map<string, ICategory> = new Map<string, ICategory>();
             const categoryMapByParentAndName: Map<string, ICategory> = new Map<string, ICategory>();
             const mnyCatIdToNewId: Map<number, string> = new Map<number, string>();
-            const existingCategories: Array<ICategory> = getAllCategories();
+            const existingCategories: Array<ICategory> = this.sqliteOps.getAllCategories();
             for (const cat of existingCategories) {
                 categoryMapByName.set(cat.name.toLowerCase(), cat);
                 categoryMapByParentAndName.set(
@@ -499,7 +544,7 @@ export class MnyMigrationService {
                             createdAt: now,
                             updatedAt: now
                         };
-                        insertCategory(newCat);
+                        this.sqliteOps.insertCategory(newCat);
                         categoryMapByParentAndName.set(parentScopedKey, newCat);
                         categoryMapByParentAndName.set(rawParentScopedKey, newCat);
                         if (
@@ -551,7 +596,7 @@ export class MnyMigrationService {
                 currentOptions.selectedPayeeIds
             );
             const payeeMapByName: Map<string, IPayee> = new Map<string, IPayee>();
-            const existingPayees: Array<IPayee> = getAllPayees();
+            const existingPayees: Array<IPayee> = this.sqliteOps.getAllPayees();
             for (const p of existingPayees) {
                 payeeMapByName.set(p.name.toLowerCase(), p);
             }
@@ -624,7 +669,7 @@ export class MnyMigrationService {
                             createdAt: now,
                             updatedAt: now
                         };
-                        insertPayee(newPayee);
+                        this.sqliteOps.insertPayee(newPayee);
                         payeeMapByName.set(payeeName.toLowerCase(), newPayee);
                         payeeMapByName.set(mnyPayee.name.toLowerCase(), newPayee);
                         payeesEnriched++;
@@ -654,7 +699,7 @@ export class MnyMigrationService {
             await new Promise(resolve => setTimeout(resolve, 150));
 
             const txsToCommit: Array<ITransaction> = new Array<ITransaction>();
-            const existingTxs: Array<ITransaction> = getAllTransactions();
+            const existingTxs: Array<ITransaction> = this.sqliteOps.getAllTransactions();
             const existingHashes: Set<string> = new Set<string>(
                 existingTxs.map((t: ITransaction): string => t.importHash).filter(Boolean)
             );
@@ -789,7 +834,7 @@ export class MnyMigrationService {
 
             // Commit batch transactions to SQLite
             if (txsToCommit.length > 0) {
-                insertTransactions(txsToCommit);
+                this.sqliteOps.insertTransactions(txsToCommit);
             }
 
             // Step 5b: Ingest Recurring Schedules (MS Money BILL table)
@@ -804,7 +849,7 @@ export class MnyMigrationService {
 
                 let existingSchedules: Array<IRecurringSchedule> = [];
                 try {
-                    existingSchedules = getAllRecurringSchedules();
+                    existingSchedules = this.sqliteOps.getAllRecurringSchedules();
                 } catch (schedReadErr) {
                     console.warn(
                         '[MnyMigration] Could not read existing recurring schedules:',
@@ -886,7 +931,7 @@ export class MnyMigrationService {
                         isActive: true
                     };
                     try {
-                        insertRecurringSchedule(newSchedule);
+                        this.sqliteOps.insertRecurringSchedule(newSchedule);
                         existingScheduleKeys.add(dedupeKey);
                         recurringSchedulesCreated++;
                     } catch (schedErr) {
@@ -899,8 +944,9 @@ export class MnyMigrationService {
             this.currentTable.set('Validating Invariants & Updating Store...');
             await new Promise(resolve => setTimeout(resolve, 20));
 
-            const allTransactionsAfterCommit: Array<ITransaction> = getAllTransactions();
-            let allAccountsAfterCommit: Array<IAccount> = getAllAccounts();
+            const allTransactionsAfterCommit: Array<ITransaction> =
+                this.sqliteOps.getAllTransactions();
+            let allAccountsAfterCommit: Array<IAccount> = this.sqliteOps.getAllAccounts();
 
             // Recompute cleared & pending balances from committed transactions
             if (txsToCommit.length > 0) {
@@ -938,7 +984,7 @@ export class MnyMigrationService {
                     ) {
                         continue;
                     }
-                    updateAccount({
+                    this.sqliteOps.updateAccount({
                         ...acct,
                         clearedBalance: nextCleared,
                         pendingBalance: nextPending,
@@ -947,17 +993,17 @@ export class MnyMigrationService {
                     anyAccountUpdated = true;
                 }
                 if (anyAccountUpdated) {
-                    allAccountsAfterCommit = getAllAccounts();
+                    allAccountsAfterCommit = this.sqliteOps.getAllAccounts();
                 }
             }
 
             // Refresh all LedgerStore signals and commit snapshot
             this.ledgerStore.accounts.set(allAccountsAfterCommit);
-            this.ledgerStore.categories.set(getAllCategories());
-            this.ledgerStore.payees.set(getAllPayees());
+            this.ledgerStore.categories.set(this.sqliteOps.getAllCategories());
+            this.ledgerStore.payees.set(this.sqliteOps.getAllPayees());
             this.ledgerStore.transactions.set(allTransactionsAfterCommit);
             try {
-                this.ledgerStore.schedules.set(getAllRecurringSchedules());
+                this.ledgerStore.schedules.set(this.sqliteOps.getAllRecurringSchedules());
             } catch (schedSyncErr) {
                 console.warn(
                     '[MnyMigration] Failed to sync recurring schedules into store:',

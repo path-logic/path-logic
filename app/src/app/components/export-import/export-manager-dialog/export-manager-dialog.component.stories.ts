@@ -1,9 +1,10 @@
-import { importProvidersFrom } from '@angular/core';
+import { signal } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig, moduleMetadata } from '@storybook/angular';
 import { expect, within } from 'storybook/test';
-import { AccountType } from '../../../core/domain/types';
+import { AccountType, type Cents } from '../../../core/domain/types';
 import type { IExportFolderSummary } from '../../../core/export-import';
+import { ImportExportService } from '../../../services/import-export/import-export.service';
 import { ExportManagerDialogComponent } from './export-manager-dialog.component';
 
 const mockFolders: Array<IExportFolderSummary> = [
@@ -23,7 +24,7 @@ const mockFolders: Array<IExportFolderSummary> = [
                     type: AccountType.Checking,
                     snakeCaseFilename: 'checking',
                     transactionCount: 142,
-                    balanceCents: 543210,
+                    balanceCents: 543210 as Cents,
                     sha256: 'abc'
                 },
                 {
@@ -32,7 +33,7 @@ const mockFolders: Array<IExportFolderSummary> = [
                     type: AccountType.Savings,
                     snakeCaseFilename: 'savings',
                     transactionCount: 28,
-                    balanceCents: 1200000,
+                    balanceCents: 1200000 as Cents,
                     sha256: 'def'
                 }
             ],
@@ -60,7 +61,7 @@ const mockFolders: Array<IExportFolderSummary> = [
                     type: AccountType.Checking,
                     snakeCaseFilename: 'checking',
                     transactionCount: 140,
-                    balanceCents: 530000,
+                    balanceCents: 530000 as Cents,
                     sha256: 'abc'
                 }
             ],
@@ -74,12 +75,46 @@ const mockFolders: Array<IExportFolderSummary> = [
     }
 ];
 
+interface IMockImportExportService {
+    isExporting: ReturnType<typeof signal<boolean>>;
+    isImporting: ReturnType<typeof signal<boolean>>;
+    isScanning: ReturnType<typeof signal<boolean>>;
+    scanGDriveExports: () => Promise<Array<IExportFolderSummary>>;
+    deleteExportFolder: (folderId: string) => Promise<void>;
+    cleanupExportsByPolicy: () => Promise<Array<string>>;
+    consolidateSameDayExports: (
+        dateStr: string
+    ) => Promise<{ sourceFoldersCombined: Array<string>; targetFolderName: string }>;
+}
+
+const createMockImportExportService = (
+    folders: Array<IExportFolderSummary>
+): IMockImportExportService => ({
+    isExporting: signal<boolean>(false),
+    isImporting: signal<boolean>(false),
+    isScanning: signal<boolean>(false),
+    scanGDriveExports: async (): Promise<Array<IExportFolderSummary>> => folders,
+    deleteExportFolder: async (): Promise<void> => undefined,
+    cleanupExportsByPolicy: async (): Promise<Array<string>> => [],
+    consolidateSameDayExports: async (
+        dateStr: string
+    ): Promise<{ sourceFoldersCombined: Array<string>; targetFolderName: string }> => ({
+        sourceFoldersCombined: [],
+        targetFolderName: `${dateStr}_01`
+    })
+});
+
 const meta: Meta<ExportManagerDialogComponent> = {
     title: 'ExportImport/ExportManagerDialogComponent',
     component: ExportManagerDialogComponent,
     decorators: [
         applicationConfig({
-            providers: [importProvidersFrom()]
+            providers: [
+                {
+                    provide: ImportExportService,
+                    useValue: createMockImportExportService(mockFolders)
+                }
+            ]
         }),
         moduleMetadata({
             imports: [ExportManagerDialogComponent]
@@ -98,16 +133,11 @@ export const Default: Story = {
     args: {
         visible: true
     },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ExportManagerDialogComponent) {
-            comp.folders.set(mockFolders);
-        }
-    }),
-    play: async ({ canvasElement }) => {
+    play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         const title = await body.findByText(/Manage Export Backups/i);
         await expect(title).toBeInTheDocument();
+        await expect(await body.findByText(/20260808_01/i)).toBeInTheDocument();
     }
 };
 
@@ -115,12 +145,16 @@ export const EmptyState: Story = {
     args: {
         visible: true
     },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ExportManagerDialogComponent) {
-            comp.folders.set([]);
-        }
-    })
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: ImportExportService,
+                    useValue: createMockImportExportService([])
+                }
+            ]
+        })
+    ]
 };
 
 export const Mobile: Story = {
@@ -131,13 +165,7 @@ export const Mobile: Story = {
         viewport: {
             defaultViewport: 'mobile1'
         }
-    },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ExportManagerDialogComponent) {
-            comp.folders.set(mockFolders);
-        }
-    })
+    }
 };
 
 export const Tablet: Story = {
@@ -148,28 +176,14 @@ export const Tablet: Story = {
         viewport: {
             defaultViewport: 'tablet'
         }
-    },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ExportManagerDialogComponent) {
-            comp.folders.set(mockFolders);
-        }
-    })
+    }
 };
 
 export const DarkMode: Story = {
     args: {
         visible: true
     },
-    parameters: {
-        themes: {
-            current: 'dark'
-        }
-    },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ExportManagerDialogComponent) {
-            comp.folders.set(mockFolders);
-        }
-    })
+    globals: {
+        theme: 'dark'
+    }
 };

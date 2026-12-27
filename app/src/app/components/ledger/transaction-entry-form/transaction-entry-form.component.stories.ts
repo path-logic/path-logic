@@ -137,13 +137,7 @@ const meta: Meta<TransactionEntryFormComponent> = {
             ]
         })
     ],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     args: {
         accountId: 'acc-1'
     }

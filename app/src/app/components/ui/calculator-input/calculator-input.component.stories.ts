@@ -6,13 +6,7 @@ const meta: Meta<CalculatorInputComponent> = {
     title: 'UI/CalculatorInput',
     component: CalculatorInputComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     argTypes: {
         placeholder: { control: 'text' },
         disabled: { control: 'boolean' },

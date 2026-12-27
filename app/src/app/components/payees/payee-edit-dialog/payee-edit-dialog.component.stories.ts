@@ -37,13 +37,7 @@ const meta: Meta<PayeeEditDialogComponent> = {
             providers: [{ provide: LedgerStore, useValue: mockLedgerStore }]
         })
     ],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    }
+    parameters: {}
 };
 
 export default meta;

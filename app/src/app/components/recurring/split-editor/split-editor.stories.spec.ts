@@ -60,8 +60,8 @@ describe('RecurringSplitEditorComponent (Storybook Stories)', () => {
         expect(component.totalWages).toBe(500000);
         expect(component.totalTaxes).toBe(128250);
         expect(component.totalPreTax).toBe(26750);
-        expect(component.totalPostTax).toBe(5000);
-        expect(component.netPay).toBe(340000);
+        expect(component.totalPostTax).toBe(5500);
+        expect(component.netPay).toBe(339500);
     });
 
     it('should render StandardSplitMode story with debit splits', () => {

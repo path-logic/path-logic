@@ -6,11 +6,12 @@
     [resizable]="false"
     [dismissableMask]="true"
     styleClass="w-full sm:max-w-2xl p-0 overflow-hidden path-logic-dialog export-manager-dialog sm:rounded-2xl rounded-none h-full sm:h-auto max-h-[100dvh] sm:max-h-[85vh] flex flex-col bg-brand-surface text-content-primary border border-brand-border"
-    ariaLabel="Manage & Consolidate Export Packages"
+    header="Manage Export Backups"
+    closeAriaLabel="Close dialog"
     appendTo="body"
 >
     <!-- Custom Header Slot -->
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-center justify-between w-full pr-1">
             <div class="flex items-center gap-3">
                 <div
@@ -20,6 +21,7 @@
                 </div>
                 <div>
                     <h2
+                        [id]="ariaLabelledBy"
                         class="text-base sm:text-lg font-bold text-content-primary tracking-tight leading-tight"
                     >
                         Manage Export Backups
@@ -48,13 +50,14 @@
             </div>
             <button
                 pButton
-                label="Refresh"
-                icon="pi pi-refresh"
                 class="p-button-outlined p-button-sm rounded-xl min-h-[38px] px-3.5 border-brand-border text-content-primary hover:bg-brand-elevated text-xs font-semibold"
                 (click)="loadPackages()"
                 [loading]="importExportService.isScanning()"
                 aria-label="Refresh Packages"
-            ></button>
+            >
+                <i pButtonIcon class="pi pi-refresh" aria-hidden="true"></i
+                ><span pButtonLabel>Refresh</span>
+            </button>
         </div>
 
         @if (isProcessing() || importExportService.isScanning()) {
@@ -64,11 +67,11 @@
                 <p class="text-xs font-mono text-primary font-bold animate-pulse">
                     {{ statusMessage() }}
                 </p>
-                <p-progressBar
+                <p-progressbar
                     mode="indeterminate"
                     aria-hidden="true"
                     [style]="{ height: '6px', borderRadius: '9999px' }"
-                ></p-progressBar>
+                ></p-progressbar>
             </div>
         } @else if (folders().length === 0) {
             <div
@@ -133,8 +136,6 @@
                             >
                                 <button
                                     pButton
-                                    label="Consolidate"
-                                    icon="pi pi-clone"
                                     class="p-button-outlined p-button-sm rounded-xl min-h-[38px] px-3.5 border-brand-border text-content-primary hover:bg-brand-elevated text-xs font-semibold flex-1 sm:flex-none"
                                     (click)="
                                         consolidateSameDay(
@@ -143,15 +144,19 @@
                                     "
                                     title="Merge all exports created on this date"
                                     aria-label="Consolidate exports for this date"
-                                ></button>
+                                >
+                                    <i pButtonIcon class="pi pi-clone" aria-hidden="true"></i
+                                    ><span pButtonLabel>Consolidate</span>
+                                </button>
                                 <button
                                     pButton
-                                    icon="pi pi-trash"
                                     class="p-button-danger p-button-text p-button-sm rounded-xl w-10 h-10 flex items-center justify-center shrink-0 hover:bg-red-500/10 text-red-500"
                                     (click)="deletePackage(folder.folderId)"
                                     title="Delete Export Package"
                                     aria-label="Delete Export Package"
-                                ></button>
+                                >
+                                    <i pButtonIcon class="pi pi-trash" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -182,56 +187,58 @@
                     <label class="block text-xs font-semibold text-content-primary">
                         Max Age (Days)
                     </label>
-                    <p-inputNumber
+                    <p-inputnumber
                         [(ngModel)]="maxAgeDays"
                         [min]="1"
                         [max]="365"
                         styleClass="w-full"
                         inputStyleClass="w-full min-h-[42px] text-xs font-mono bg-brand-surface border border-brand-border text-content-primary rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary/20"
                         ariaLabel="Max Age in Days"
-                    ></p-inputNumber>
+                    ></p-inputnumber>
                 </div>
                 <div class="space-y-1.5">
                     <label class="block text-xs font-semibold text-content-primary">
                         Keep Latest Count
                     </label>
-                    <p-inputNumber
+                    <p-inputnumber
                         [(ngModel)]="keepLatestCount"
                         [min]="1"
                         [max]="50"
                         styleClass="w-full"
                         inputStyleClass="w-full min-h-[42px] text-xs font-mono bg-brand-surface border border-brand-border text-content-primary rounded-xl px-3 py-2 focus:ring-2 focus:ring-primary/20"
                         ariaLabel="Keep Latest Export Count"
-                    ></p-inputNumber>
+                    ></p-inputnumber>
                 </div>
             </div>
 
             <div class="pt-1 flex sm:justify-end">
                 <button
                     pButton
-                    label="Purge Old Exports"
-                    icon="pi pi-filter-slash"
                     class="p-button-secondary p-button-sm rounded-xl min-h-[42px] w-full sm:w-auto px-4 border border-brand-border text-content-primary font-bold bg-brand-elevated hover:bg-brand-border flex items-center justify-center gap-2"
                     (click)="runRetentionCleanup()"
                     [disabled]="isProcessing()"
                     aria-label="Purge Old Exports"
-                ></button>
+                >
+                    <i pButtonIcon class="pi pi-filter-slash" aria-hidden="true"></i
+                    ><span pButtonLabel>Purge Old Exports</span>
+                </button>
             </div>
         </div>
     </div>
 
     <!-- Sticky Footer Slot -->
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
         <div
             class="flex items-center justify-end w-full p-4 border-t border-brand-border bg-brand-surface"
         >
             <button
                 pButton
-                label="Close"
                 class="p-button-outlined p-button-secondary rounded-xl min-h-[44px] w-full sm:w-auto px-6 border-brand-border text-content-primary hover:bg-brand-elevated font-bold"
                 (click)="close()"
                 aria-label="Close Dialog"
-            ></button>
+            >
+                <span pButtonLabel>Close</span>
+            </button>
         </div>
     </ng-template>
 </p-dialog>

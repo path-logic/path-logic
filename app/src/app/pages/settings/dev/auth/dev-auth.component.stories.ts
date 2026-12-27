@@ -69,12 +69,7 @@ const meta: Meta<DevAuthComponent> = {
     component: DevAuthComponent,
     includeStories: /^[A-Z]/,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({
@@ -102,6 +97,36 @@ export const Default: Story = {
 };
 
 export const AuthenticatedSession: Story = {
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: AuthService,
+                    useValue: {
+                        ...mockAuthService,
+                        currentUser: signal({
+                            uid: 'mock-user-123',
+                            email: 'dev@pathlogic.io',
+                            displayName: 'Dev User',
+                            emailVerified: true,
+                            isAnonymous: false,
+                            metadata: {},
+                            providerData: []
+                        }),
+                        isLoggedIn: signal<boolean>(true),
+                        accessToken: signal<string | null>('mock-token-secret-99887766')
+                    }
+                },
+                {
+                    provide: LedgerStore,
+                    useValue: {
+                        ...mockLedgerStore,
+                        authError: signal<boolean>(false)
+                    }
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
         await expect(await canvas.findByText('authenticated')).toBeInTheDocument();
@@ -110,6 +135,36 @@ export const AuthenticatedSession: Story = {
 };
 
 export const ExpiredSession: Story = {
+    decorators: [
+        applicationConfig({
+            providers: [
+                {
+                    provide: AuthService,
+                    useValue: {
+                        ...mockAuthService,
+                        currentUser: signal({
+                            uid: 'mock-user-123',
+                            email: 'dev@pathlogic.io',
+                            displayName: 'Dev User',
+                            emailVerified: true,
+                            isAnonymous: false,
+                            metadata: {},
+                            providerData: []
+                        }),
+                        isLoggedIn: signal<boolean>(true),
+                        accessToken: signal<string | null>(null)
+                    }
+                },
+                {
+                    provide: LedgerStore,
+                    useValue: {
+                        ...mockLedgerStore,
+                        authError: signal<boolean>(true)
+                    }
+                }
+            ]
+        })
+    ],
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
         await expect(await canvas.findByText('RECONNECT_REQUIRED')).toBeInTheDocument();

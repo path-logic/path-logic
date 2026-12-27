@@ -116,13 +116,7 @@ const meta: Meta<SyncTestComponent> = {
     title: 'Pages/Settings/Dev/SyncTest',
     component: SyncTestComponent,
     tags: ['autodocs'],
-    parameters: {
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
-    },
+    parameters: {},
     decorators: [
         applicationConfig({
             providers: [

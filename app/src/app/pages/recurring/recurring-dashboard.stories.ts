@@ -2,9 +2,7 @@ import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import type { IAccount, IRecurringSchedule, ITransaction } from '@core';
 import { AccountType, Frequency, PaymentMethod, ScheduleType, TransactionStatus } from '@core';
-import Lara from '@primeuix/themes/lara';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
-import { providePrimeNG } from 'primeng/config';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { AiAssistantService } from '../../services/ai-assistant/ai-assistant.service';
@@ -192,28 +190,13 @@ const meta: Meta<RecurringDashboardComponent> = {
     title: 'Pages/Recurring Dashboard',
     component: RecurringDashboardComponent,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [
-                    { id: 'color-contrast', enabled: false },
-                    { id: 'scrollable-region-focusable', enabled: false }
-                ]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({
             providers: [
                 provideRouter([]),
-                providePrimeNG({
-                    theme: {
-                        preset: Lara,
-                        options: {
-                            darkModeSelector: '.dark'
-                        }
-                    }
-                }),
+
                 { provide: LedgerStore, useValue: createMockLedgerStore() },
                 { provide: AuthService, useValue: createMockAuthService() },
                 { provide: SecurityManagerService, useValue: createMockSecurityManager() },
@@ -261,7 +244,7 @@ export const Default: Story = {
         await userEvent.click(todayBtn);
 
         // 3. Verify upcoming due items filter ("Due This Week" / "Due Soon")
-        const dueFilterBtns = canvas.getAllByRole('button', { name: /Due/i });
+        const dueFilterBtns = await canvas.findAllByRole('button', { name: /Due/i });
         await expect(dueFilterBtns.length).toBeGreaterThan(0);
         await userEvent.click(dueFilterBtns[0]!);
 

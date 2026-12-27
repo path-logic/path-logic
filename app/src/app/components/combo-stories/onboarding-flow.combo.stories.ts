@@ -12,7 +12,7 @@ import { WelcomeWizardComponent } from '../onboarding/welcome-wizard/welcome-wiz
     standalone: true,
     imports: [WelcomeWizardComponent, NewAccountDialogComponent],
     template: `
-        <div class="min-h-screen bg-black/90 pt-12 relative isolate">
+        <div class="min-h-screen bg-surface-50 pt-12 relative isolate">
             <!-- The wizard sits in the center of the screen -->
             <welcome-wizard class="max-w-4xl mx-auto block"></welcome-wizard>
 
@@ -21,7 +21,7 @@ import { WelcomeWizardComponent } from '../onboarding/welcome-wizard/welcome-wiz
 
             <button
                 (click)="dialogOpen.set(true)"
-                class="absolute bottom-8 right-8 px-4 py-2 bg-primary/20 text-primary border border-primary/30 rounded-lg hover:bg-primary/30 transition-colors"
+                class="absolute bottom-8 right-8 px-4 py-2 bg-blue-700 text-white border border-blue-500/40 rounded-lg hover:bg-blue-800 transition-colors font-semibold"
             >
                 Simulate Dialog Open
             </button>

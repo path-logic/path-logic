@@ -679,11 +679,15 @@ export function createMockPostHogService(): IMockPostHogService {
 
 export interface IMockRouter {
     navigate: (commands: Array<string>, extras?: Record<string, unknown>) => Promise<boolean>;
+    setUpLocationChangeListener: () => undefined;
+    resetRootComponentType: () => undefined;
 }
 
 export function createMockRouter(): IMockRouter {
     return {
-        navigate: async (): Promise<boolean> => true
+        navigate: async (): Promise<boolean> => true,
+        setUpLocationChangeListener: (): undefined => undefined,
+        resetRootComponentType: (): undefined => undefined
     };
 }
 

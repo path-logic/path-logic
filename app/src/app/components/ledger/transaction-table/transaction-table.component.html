@@ -196,7 +196,14 @@
         </div>
 
         <!-- Body -->
-        <div #parentRef class="flex-1 overflow-auto ledger-scroll" (scroll)="onScroll($event)">
+        <div
+            #parentRef
+            tabindex="0"
+            role="region"
+            aria-label="Transactions ledger"
+            class="flex-1 overflow-auto ledger-scroll"
+            (scroll)="onScroll($event)"
+        >
             @if (
                 windowedData().length < data().length &&
                 table.getRowModel().rows.length > 0 &&

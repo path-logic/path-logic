@@ -4,15 +4,19 @@
     [closable]="!isProcessing()"
     [style]="{ width: dialogWidth() }"
     styleClass="penny-dialog reconciliation-dialog"
-    ariaLabel="Import Review"
+    header="Import Review"
+    closeAriaLabel="Close dialog"
     appendTo="body"
 >
     <!-- ═══════════════════════════════════ HEADER ═══════════════════════════════ -->
-    <ng-template pTemplate="header">
+    <ng-template #header let-ariaLabelledBy="ariaLabelledBy">
         <div class="flex items-center gap-3">
             <i class="pi pi-exclamation-circle text-2xl text-primary"></i>
             <div>
-                <h2 class="uppercase font-black tracking-widest text-primary text-xl m-0">
+                <h2
+                    [id]="ariaLabelledBy"
+                    class="uppercase font-black tracking-widest text-primary text-xl m-0"
+                >
                     Import Review
                 </h2>
                 <p
@@ -540,7 +544,7 @@
                         <div
                             class="mt-6 flex justify-end gap-2 pt-4 border-t border-surface-200/10"
                         >
-                            <p-selectButton
+                            <p-selectbutton
                                 [options]="decisionOptions"
                                 [ngModel]="decision"
                                 (ngModelChange)="setDecision(idx, $event)"
@@ -548,7 +552,7 @@
                                 optionValue="value"
                                 styleClass="reconciliation-decision-toggle"
                             >
-                                <ng-template let-item pTemplate>
+                                <ng-template let-item #item>
                                     <div class="flex items-center gap-2 px-2 py-0.5">
                                         <i [class]="item.icon + ' text-[10px]'"></i>
                                         <span
@@ -557,7 +561,7 @@
                                         >
                                     </div>
                                 </ng-template>
-                            </p-selectButton>
+                            </p-selectbutton>
                         </div>
                     </div>
                 }
@@ -565,7 +569,7 @@
         </div>
     }
 
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
         <div class="flex justify-end gap-2">
             <p-button
                 (click)="onClose()"

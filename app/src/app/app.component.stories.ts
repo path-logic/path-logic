@@ -1,14 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import Lara from '@primeuix/themes/lara';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
-import { providePrimeNG } from 'primeng/config';
 import { expect, fn, within } from 'storybook/test';
 
 import { AppComponent } from './app.component';
 import { AppShellComponent } from './components/layout/app-shell/app-shell.component';
 import { AiAssistantService } from './services/ai-assistant/ai-assistant.service';
 import { AuthService } from './services/auth/auth.service';
+import { BugSmasherService } from './services/bug-smasher/bug-smasher.service';
 import { CommandPaletteService } from './services/command-palette/command-palette.service';
 import { FaviconService } from './services/favicon/favicon.service';
 import { GeminiService } from './services/gemini/gemini.service';
@@ -38,6 +37,10 @@ import { UserSettingsStore } from './services/user-settings-store/user-settings.
     `
 })
 export class AppStoryHostComponent {}
+
+const createMockBugSmasherService = () => ({
+    initialize: fn(async () => {})
+});
 
 const createMockAuthService = (
     user: {
@@ -159,26 +162,15 @@ const meta: Meta<AppComponent> = {
     title: 'App/Root',
     component: AppComponent,
     parameters: {
-        layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'fullscreen'
     },
     decorators: [
         applicationConfig({
             providers: [
                 provideRouter([]),
-                providePrimeNG({
-                    theme: {
-                        preset: Lara,
-                        options: {
-                            darkModeSelector: '.dark'
-                        }
-                    }
-                }),
+
                 { provide: AuthService, useValue: createMockAuthService() },
+                { provide: BugSmasherService, useValue: createMockBugSmasherService() },
                 { provide: LedgerStore, useValue: createMockLedgerStore() },
                 { provide: SecurityManagerService, useValue: createMockSecurityManager() },
                 { provide: SyncService, useValue: createMockSyncService() },

@@ -1,8 +1,6 @@
 import { Frequency, KnownCategory, PaymentMethod, ScheduleType } from '@core';
-import Lara from '@primeuix/themes/lara';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig } from '@storybook/angular';
-import { providePrimeNG } from 'primeng/config';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { RecurringPaymentFormComponent } from './recurring-form.component';
@@ -16,16 +14,7 @@ const meta: Meta<RecurringPaymentFormComponent> = {
     },
     decorators: [
         applicationConfig({
-            providers: [
-                providePrimeNG({
-                    theme: {
-                        preset: Lara,
-                        options: {
-                            darkModeSelector: '.dark'
-                        }
-                    }
-                })
-            ]
+            providers: []
         })
     ]
 };
@@ -180,7 +169,7 @@ export const PaycheckInteractiveWorkflow: Story = {
         // Add a custom tax
         const addTaxBtn = canvas.getByRole('button', { name: /Add Tax/i });
         await userEvent.click(addTaxBtn);
-        const taxMemoInput = canvas.getByPlaceholderText(/State Disability, SUI/i);
+        const taxMemoInput = canvas.getAllByPlaceholderText(/State Disability, SUI/i).at(-1)!;
         await userEvent.type(taxMemoInput, 'Local Surcharge');
 
         // Switch to Pre-Tax
@@ -192,7 +181,7 @@ export const PaycheckInteractiveWorkflow: Story = {
         // Add a custom pre-tax deduction
         const addPreTaxBtn = canvas.getByRole('button', { name: /Add Pre-Tax Deduction/i });
         await userEvent.click(addPreTaxBtn);
-        const preTaxMemoInput = canvas.getByPlaceholderText(/Commuter, Transit/i);
+        const preTaxMemoInput = canvas.getAllByPlaceholderText(/Commuter, Transit/i).at(-1)!;
         await userEvent.type(preTaxMemoInput, 'Transit Pass');
 
         // Switch to Post-Tax
@@ -204,7 +193,7 @@ export const PaycheckInteractiveWorkflow: Story = {
         // Add a custom post-tax deduction
         const addPostTaxBtn = canvas.getByRole('button', { name: /Add Post-Tax Deduction/i });
         await userEvent.click(addPostTaxBtn);
-        const postTaxMemoInput = canvas.getByPlaceholderText(/ESPP, Union Dues/i);
+        const postTaxMemoInput = canvas.getAllByPlaceholderText(/ESPP, Union Dues/i).at(-1)!;
         await userEvent.type(postTaxMemoInput, 'ESPP Plan');
 
         // Switch back to Wages
@@ -231,7 +220,7 @@ export const PaycheckDialogModal: Story = {
                     <div class="bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-2xl shadow-2xl w-full max-w-[52rem] overflow-hidden">
                         <div class="px-6 py-4 border-b border-surface-200 dark:border-surface-700 flex justify-between items-center bg-surface-50 dark:bg-surface-850">
                             <h2 class="text-base font-bold text-surface-900 dark:text-surface-100">Edit Recurring Schedule</h2>
-                            <button type="button" class="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 cursor-pointer">
+                            <button type="button" aria-label="Close dialog" class="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 cursor-pointer">
                                 <i class="pi pi-times text-sm"></i>
                             </button>
                         </div>

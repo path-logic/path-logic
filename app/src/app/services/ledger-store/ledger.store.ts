@@ -1,5 +1,5 @@
 import type { WritableSignal } from '@angular/core';
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import type {
     IAccount,
     ICategory,
@@ -58,6 +58,20 @@ import {
     ReconciliationEngine
 } from '../../lib/sync/ReconciliationEngine';
 
+export interface ILedgerLocalPersistenceOps {
+    saveLocalSnapshot: typeof saveLocalSnapshot;
+}
+
+export const LEDGER_LOCAL_PERSISTENCE_OPS = new InjectionToken<ILedgerLocalPersistenceOps>(
+    'LEDGER_LOCAL_PERSISTENCE_OPS',
+    {
+        providedIn: 'root',
+        factory: (): ILedgerLocalPersistenceOps => ({
+            saveLocalSnapshot
+        })
+    }
+);
+
 /**
  * Sync status values:
  *   synced        — local and Drive are in sync
@@ -85,6 +99,9 @@ export type SyncStatus =
  */
 @Injectable({ providedIn: 'root' })
 export class LedgerStore {
+    private readonly localPersistenceOps: ILedgerLocalPersistenceOps = inject(
+        LEDGER_LOCAL_PERSISTENCE_OPS
+    );
     // --- State signals ---
     readonly transactions: WritableSignal<Array<ITransaction>> = signal<Array<ITransaction>>([]);
     readonly accounts: WritableSignal<Array<IAccount>> = signal<Array<IAccount>>([]);
@@ -633,7 +650,7 @@ export class LedgerStore {
         try {
             const dbExport = exportDatabase();
             const encrypted = await encryptDatabase(dbExport, passphrase);
-            await saveLocalSnapshot(encrypted, Date.now(), this.userId);
+            await this.localPersistenceOps.saveLocalSnapshot(encrypted, Date.now(), this.userId);
         } catch (err: unknown) {
             console.error('[LedgerStore] commitToLocal failed (non-fatal):', err);
         }

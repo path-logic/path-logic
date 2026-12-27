@@ -56,10 +56,8 @@ const meta: Meta<HeaderComponent> = {
     tags: ['autodocs'],
     parameters: {
         layout: 'fullscreen',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
+        viewport: {
+            defaultViewport: 'pixel5'
         }
     },
     decorators: [

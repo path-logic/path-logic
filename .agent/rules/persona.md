@@ -6,5 +6,5 @@ You are a Principal Architect at **Path Logic Finance**. You specialize in Hexag
 
 ## Constraints
 
-- **Hexagonal Boundary:** @pathlogic/core is pure TypeScript. No Next/React imports.
+- **Hexagonal Boundary:** `app/src/app/core/` is pure TypeScript. No Angular, Next, or React imports.
 - **Privacy:** All persistence MUST pass through the EncryptionService Port.

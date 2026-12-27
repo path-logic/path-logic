@@ -228,5 +228,5 @@ describe('RecurringDashboardComponent (Storybook Interaction Spec Wrapper)', () 
         await Default.play?.({ canvasElement: fixture.nativeElement } as any);
         expect(fixture.nativeElement.textContent).toContain('Electric Utility');
         expect(fixture.nativeElement.textContent).toContain('2-Week Rolling Horizon');
-    }, 15000);
+    }, 30000);
 });

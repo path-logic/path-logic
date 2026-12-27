@@ -1,7 +1,7 @@
-import { signal } from '@angular/core';
+import { type OnInit, Component, signal, ViewChild } from '@angular/core';
 import { AccountType } from '@core';
 import type { Meta, StoryObj } from '@storybook/angular';
-import { applicationConfig } from '@storybook/angular';
+import { applicationConfig, moduleMetadata } from '@storybook/angular';
 import { expect, userEvent, within } from 'storybook/test';
 import type { ICorruptionReport, IExportFolderSummary } from '../../../core/export-import';
 import { ImportExportService } from '../../../services/import-export/import-export.service';
@@ -67,6 +67,7 @@ const mockLedgerStore = {
 const meta: Meta<ImportDialogComponent> = {
     title: 'ExportImport/ImportDialogComponent',
     component: ImportDialogComponent,
+    excludeStories: /.*HostComponent/,
     decorators: [
         applicationConfig({
             providers: [
@@ -77,35 +78,72 @@ const meta: Meta<ImportDialogComponent> = {
     ],
     tags: ['autodocs'],
     parameters: {
-        layout: 'centered',
-        a11y: {
-            config: {
-                rules: [{ id: 'color-contrast', enabled: false }]
-            }
-        }
+        layout: 'centered'
     }
 };
 
 export default meta;
 type Story = StoryObj<ImportDialogComponent>;
 
+@Component({
+    selector: 'story-import-dialog-scanning',
+    imports: [ImportDialogComponent],
+    template: `<app-import-dialog [visible]="true" />`
+})
+export class ImportDialogScanningHostComponent implements OnInit {
+    @ViewChild(ImportDialogComponent, { static: true }) dialog!: ImportDialogComponent;
+    ngOnInit(): void {
+        this.dialog.step.set(ImportDialogStep.Scan);
+        this.dialog.availableFolders.set(mockFolders);
+    }
+}
+
+@Component({
+    selector: 'story-import-dialog-inspection',
+    imports: [ImportDialogComponent],
+    template: `<app-import-dialog [visible]="true" />`
+})
+export class ImportDialogInspectionHostComponent implements OnInit {
+    @ViewChild(ImportDialogComponent, { static: true }) dialog!: ImportDialogComponent;
+    ngOnInit(): void {
+        this.dialog.openAndScan = async (): Promise<void> => undefined;
+        this.dialog.step.set(ImportDialogStep.Inspect);
+        this.dialog.selectedFolder.set(mockFolders[0]!);
+        this.dialog.selectedMetadata.set(mockFolders[0]!.metadata!);
+        this.dialog.options.selectedAccountIdsToImport = ['acc-1'];
+    }
+}
+
+@Component({
+    selector: 'story-import-dialog-importing',
+    imports: [ImportDialogComponent],
+    template: `<app-import-dialog [visible]="true" />`
+})
+export class ImportDialogImportingHostComponent implements OnInit {
+    @ViewChild(ImportDialogComponent, { static: true }) dialog!: ImportDialogComponent;
+    ngOnInit(): void {
+        this.dialog.openAndScan = async (): Promise<void> => undefined;
+        this.dialog.step.set(ImportDialogStep.Importing);
+        this.dialog.statusMessage.set('Importing selected ledgers and settings...');
+    }
+}
+
 export const ScanningStep: Story = {
     args: {
         visible: true
     },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set(ImportDialogStep.Scan);
-            comp.availableFolders.set(mockFolders);
-        }
+    decorators: [moduleMetadata({ imports: [ImportDialogScanningHostComponent] })],
+    render: () => ({
+        template: `<story-import-dialog-scanning />`
     }),
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
-        await expect(body.getByText(/Restore Data Backup/i)).toBeInTheDocument();
-        await expect(body.getByText(/Available Export Packages/i)).toBeInTheDocument();
-        await expect(body.getByText(/20260808_01/i)).toBeInTheDocument();
-        await expect(body.getByRole('button', { name: /Inspect & Import/i })).toBeInTheDocument();
+        await expect(await body.findByText(/Restore Data Backup/i)).toBeInTheDocument();
+        await expect(await body.findByText(/Available Export Packages/i)).toBeInTheDocument();
+        await expect(await body.findByText(/20260808_01/i)).toBeInTheDocument();
+        await expect(
+            await body.findByRole('button', { name: /Inspect & Import/i })
+        ).toBeInTheDocument();
     }
 };
 
@@ -113,18 +151,13 @@ export const InspectionStep: Story = {
     args: {
         visible: true
     },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set(ImportDialogStep.Inspect);
-            comp.selectedFolder.set(mockFolders[0]!);
-            comp.selectedMetadata.set(mockFolders[0]!.metadata!);
-            comp.options.selectedAccountIdsToImport = ['acc-1'];
-        }
+    decorators: [moduleMetadata({ imports: [ImportDialogInspectionHostComponent] })],
+    render: () => ({
+        template: `<story-import-dialog-inspection />`
     }),
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
-        await expect(body.getByText(/Selected Package/i)).toBeInTheDocument();
+        await expect(await body.findByText(/Selected Package/i)).toBeInTheDocument();
         await expect(body.getByText(/Pending Key Verification/i)).toBeInTheDocument();
         await expect(body.getByText(/Ancillary Settings Import/i)).toBeInTheDocument();
 
@@ -146,17 +179,14 @@ export const ImportingStep: Story = {
     args: {
         visible: true
     },
-    render: args => ({
-        props: args,
-        onNgInit(comp: ImportDialogComponent): void {
-            comp.step.set(ImportDialogStep.Importing);
-            comp.statusMessage.set('Importing selected ledgers and settings...');
-        }
+    decorators: [moduleMetadata({ imports: [ImportDialogImportingHostComponent] })],
+    render: () => ({
+        template: `<story-import-dialog-importing />`
     }),
     play: async ({ canvasElement }): Promise<void> => {
         const body = within(canvasElement.ownerDocument.body);
         await expect(
-            body.getByText(/Importing selected ledgers and settings.../i)
+            await body.findByText(/Importing selected ledgers and settings.../i)
         ).toBeInTheDocument();
     }
 };
