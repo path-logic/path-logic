@@ -1,7 +1,24 @@
-# Deploy preview to Firebase Hosting (staging) on pull requests
+# Deploy preview to Firebase Hosting (staging) on pull requests touching runtime paths
 name: Firebase Preview
 
-on: pull_request
+on:
+    pull_request:
+        paths:
+            - 'app/**'
+            - 'scripts/write-bug-smasher-config.mjs'
+            - 'angular.json'
+            - 'firebase.json'
+            - '.firebaserc'
+            - 'package.json'
+            - 'package-lock.json'
+            - 'tsconfig.json'
+            - 'tsconfig.base.json'
+            - '!**/*.spec.ts'
+            - '!**/*.test.ts'
+            - '!**/*.stories.ts'
+            - '!**/*.stories.tsx'
+            - '!**/*.md'
+            - '!app/.storybook/**'
 
 permissions:
     checks: write
@@ -16,33 +33,38 @@ concurrency:
 jobs:
     preview:
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 15
         steps:
-            - uses: actions/checkout@v4
+            - name: Checkout code
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
               with:
                   fetch-depth: 0
 
-            - uses: actions/setup-node@v4
+            - name: Setup Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
               with:
-                  node-version: 24
-                  cache: npm
+                  node-version: '24'
+                  cache: 'npm'
 
-            - run: npm ci
+            - name: Install dependencies
+              run: npm ci --force
 
             # Build staging web app (never target production from PR previews)
-            - run: npm run build-staging
+            - name: Build staging web app
+              run: npm run build-staging
 
             - name: Authenticate to Google Cloud
               id: auth
-              uses: google-github-actions/auth@v2
+              uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
               with:
                   workload_identity_provider: projects/48071364929/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
                   service_account: firebase-adminsdk-fbsvc@path-logic-staging.iam.gserviceaccount.com
                   project_id: path-logic-staging
 
             # Deploy to staging preview channel (auto-generates preview URL)
-            - uses: FirebaseExtended/action-hosting-deploy@v0
+            - name: Deploy staging preview channel
+              uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
               with:
                   repoToken: ${{ secrets.GITHUB_TOKEN }}
                   projectId: path-logic-staging
