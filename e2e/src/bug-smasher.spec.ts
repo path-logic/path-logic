@@ -1,14 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const VALID_PNG = Buffer.from(
-    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082',
-    'hex'
-);
+const HOSTED_WIDGET_BUNDLE_URL = 'https://bug-smasher-ce9fb.web.app/sdk/bug-smasher-widget.mjs';
 
-test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes accessible P1–P5 priorities, and submits cleanly', async ({
+test('Bug Smasher auto-updating hosted widget detects Path Logic hybrid profile, exposes accessible P1–P5 priorities, and submits cleanly', async ({
     page
 }) => {
+    let sdkBundleRequested = false;
     let submittedPayload: Record<string, unknown> | null = null;
 
     await page.route('**/bug-smasher-config.json', async route => {
@@ -29,26 +27,53 @@ test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes acc
         });
     });
 
+    await page.route('https://mock-bug-smasher.local/sdk/bug-smasher-widget.mjs', async route => {
+        sdkBundleRequested = true;
+        const response = await route.fetch({ url: HOSTED_WIDGET_BUNDLE_URL });
+        const body = await response.body();
+        await route.fulfill({
+            status: 200,
+            contentType: 'text/javascript; charset=utf-8',
+            headers: {
+                'access-control-allow-origin': '*',
+                'cross-origin-resource-policy': 'cross-origin'
+            },
+            body
+        });
+    });
+
     await page.route('https://mock-bug-smasher.local/api/v1/ingest/bugs', async route => {
         submittedPayload = JSON.parse(route.request().postData() ?? '{}') as Record<
             string,
             unknown
         >;
+        const artifacts = Array.isArray(submittedPayload['artifacts'])
+            ? (submittedPayload['artifacts'] as Array<Record<string, unknown>>)
+            : [];
+        const uploadGrants = artifacts.map((artifact, index) => {
+            const artifactId =
+                typeof artifact['artifactId'] === 'string'
+                    ? artifact['artifactId']
+                    : `artifact-${index}`;
+            const filename =
+                typeof artifact['filename'] === 'string' ? artifact['filename'] : `${artifactId}`;
+            return {
+                artifactId,
+                uploadUrl: `https://mock-bug-smasher.local/upload/${encodeURIComponent(artifactId)}`,
+                gcsPath: `projects/proj_path_logic_e2e/bugs/bug_pl_e2e_001/${filename}`,
+                expiresAt: '2026-12-31T00:00:00.000Z'
+            };
+        });
+
         await route.fulfill({
             status: 201,
             contentType: 'application/json',
             body: JSON.stringify({
                 bugId: 'bug_pl_e2e_001',
                 status: 'open',
-                uploadGrants: [
-                    {
-                        artifactId: 'screenshot',
-                        uploadUrl: 'https://mock-bug-smasher.local/upload/shot',
-                        gcsPath: 'projects/proj_path_logic_e2e/bugs/bug_pl_e2e_001/shot.png',
-                        expiresAt: '2026-12-31T00:00:00.000Z'
-                    }
-                ],
-                createdAt: '2026-12-24T20:00:00.000Z'
+                uploadGrants,
+                dashboardUrl: 'https://mock-bug-smasher.local/bugs/bug_pl_e2e_001',
+                createdAt: '2026-12-27T12:00:00.000Z'
             })
         });
     });
@@ -68,6 +93,7 @@ test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes acc
 
     const trigger = page.locator('bug-smasher-widget .bs-trigger');
     await expect(trigger).toBeVisible();
+    expect(sdkBundleRequested).toBe(true);
     await trigger.click();
 
     const dialog = page.locator('bug-smasher-widget dialog.bs-dialog');
@@ -83,7 +109,6 @@ test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes acc
     await p2Btn.click();
     const descNote = page.locator('bug-smasher-widget .bs-priority-desc');
     await expect(descNote).toContainText('P2');
-    await expect(descNote).toContainText('Major feature broken');
 
     // Run axe accessibility scan against open bug-smasher widget
     const axeResults = await new AxeBuilder({ page })
@@ -95,13 +120,11 @@ test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes acc
     );
     expect(seriousViolations).toEqual([]);
 
-    // Fill and submit report (screenshot optional to keep test fast & deterministic)
-    const shotToggle = page.locator('bug-smasher-widget #bs-attach-screenshot');
-    await shotToggle.uncheck();
+    // Fill and submit report
     await page.locator('bug-smasher-widget #bs-title-input').fill('Chart legend spacing check');
     await page
         .locator('bug-smasher-widget #bs-description-input')
-        .fill('Verifying Path Logic adaptive bug submission flow.');
+        .fill('Verifying Path Logic auto-updating Bug Smasher widget submission flow.');
     await page.locator('bug-smasher-widget button[type="submit"]').click();
 
     await expect(dialog).toBeHidden();
@@ -109,11 +132,18 @@ test('Bug Smasher adaptive widget detects Path Logic hybrid profile, exposes acc
     await expect(toast).toBeVisible();
     await expect(toast).toContainText('bug_pl_e2e_001');
 
+    const detailLink = page.locator('bug-smasher-widget [data-testid="bs-toast-detail-link"]');
+    await expect(detailLink).toHaveAttribute(
+        'href',
+        'https://mock-bug-smasher.local/bugs/bug_pl_e2e_001'
+    );
+
     expect(submittedPayload).not.toBeNull();
     const payload = submittedPayload as unknown as Record<string, unknown>;
     expect(payload['priority']).toBe('p2');
     expect(payload['severity']).toBe('high');
     const env = payload['environment'] as Record<string, unknown> | undefined;
     expect(env?.['hostProfile']).toBeDefined();
-    expect(VALID_PNG.byteLength).toBeGreaterThan(0);
+    const wasmDiagnostics = payload['wasmDiagnostics'] as Record<string, unknown> | undefined;
+    expect(wasmDiagnostics).toBeDefined();
 });

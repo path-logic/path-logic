@@ -77,9 +77,30 @@ if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
     process.exit(1);
 }
 
+const bundleUrl = readEnv('BUG_SMASHER_BUNDLE_URL');
+if (
+    bundleUrl &&
+    !bundleUrl.startsWith('http://') &&
+    !bundleUrl.startsWith('https://') &&
+    !bundleUrl.startsWith('/')
+) {
+    console.error(`Invalid BUG_SMASHER_BUNDLE_URL: ${bundleUrl}`);
+    process.exit(1);
+}
+
+const dashboardUrl = readEnv('BUG_SMASHER_DASHBOARD_URL');
+if (dashboardUrl && !dashboardUrl.startsWith('http://') && !dashboardUrl.startsWith('https://')) {
+    console.error(`Invalid BUG_SMASHER_DASHBOARD_URL scheme: ${dashboardUrl}`);
+    process.exit(1);
+}
+
+const normalizedEndpoint = endpoint.replace(/\/+$/, '').replace(/\/api\/v1\/ingest\/bugs$/i, '');
+
 const config = {
     enabled: true,
-    endpoint: endpoint.replace(/\/+$/, ''),
+    endpoint: normalizedEndpoint,
+    ...(bundleUrl ? { bundleUrl } : {}),
+    ...(dashboardUrl ? { dashboardUrl: dashboardUrl.replace(/\/+$/, '') } : {}),
     projectId: readEnv('BUG_SMASHER_PROJECT_ID'),
     ingestKey,
     appVersion: readEnv('BUG_SMASHER_APP_VERSION') ?? '0.1.0',

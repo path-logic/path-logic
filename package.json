@@ -82,7 +82,6 @@
         "@angular/platform-browser-dynamic": "~22.3.4",
         "@angular/router": "~22.3.4",
         "@angular/service-worker": "~22.3.4",
-        "@bug-smasher/web-sdk": "file:./vendor/bug-smasher-web-sdk",
         "@primeuix/themes": "^3.1.1",
         "@tanstack/angular-query-experimental": "^5.107.2",
         "@tanstack/angular-table": "^8.21.3",
