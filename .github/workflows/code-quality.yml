@@ -1,61 +1,396 @@
 name: Code Quality
 
 on:
-    push:
-        branches: ['**']
     pull_request:
         branches: ['**']
+    workflow_call:
+        secrets:
+            DEEPSOURCE_DSN:
+                required: false
     workflow_dispatch:
 
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-    code-quality:
-        name: Code Quality
+    detect:
+        name: Detect Changed Components
         runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        outputs:
+            run_ts: ${{ steps.changes.outputs.run_ts }}
+            run_build: ${{ steps.changes.outputs.run_build }}
+            run_storybook: ${{ steps.changes.outputs.run_storybook }}
+            run_e2e: ${{ steps.changes.outputs.run_e2e }}
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  fetch-depth: 0
+
+            - name: Validate workflow YAML & 40-char SHA pinning
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  python3 - <<'PY'
+                  import glob
+                  import re
+                  import sys
+                  import yaml
+
+                  SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+                  files = sorted(
+                      glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml")
+                  )
+                  if not files:
+                      print("No workflow files found under .github/workflows/", file=sys.stderr)
+                      sys.exit(1)
+
+                  errors = []
+                  checked = 0
+
+                  def validate_uses(uses_val, location):
+                      global checked
+                      if not isinstance(uses_val, str):
+                          errors.append(f"{location}: non-string uses value {uses_val!r}")
+                          return
+                      if uses_val.startswith("./") or uses_val.startswith("docker://"):
+                          return
+                      if "@" not in uses_val:
+                          errors.append(f"{location}: missing @ref pin in '{uses_val}'")
+                          return
+                      _, ref = uses_val.rsplit("@", 1)
+                      checked += 1
+                      if not SHA40_RE.fullmatch(ref):
+                          errors.append(f"{location}: '{uses_val}' is not pinned to a 40-char hex commit SHA")
+
+                  for path in files:
+                      try:
+                          with open(path, "r", encoding="utf-8") as fh:
+                              doc = yaml.safe_load(fh)
+                      except Exception as exc:
+                          errors.append(f"{path}: YAML parse error: {exc}")
+                          continue
+                      if not isinstance(doc, dict):
+                          errors.append(f"{path}: top-level YAML document must be a mapping")
+                          continue
+                      jobs = doc.get("jobs", {})
+                      if not isinstance(jobs, dict):
+                          errors.append(f"{path}: 'jobs' must be a mapping")
+                          continue
+                      for job_id, job in jobs.items():
+                          if not isinstance(job, dict):
+                              continue
+                          if "uses" in job:
+                              validate_uses(job["uses"], f"{path} :: jobs.{job_id}")
+                          steps = job.get("steps", [])
+                          if isinstance(steps, list):
+                              for idx, step in enumerate(steps):
+                                  if isinstance(step, dict) and "uses" in step:
+                                      label = step.get("name") or f"step[{idx}]"
+                                      validate_uses(step["uses"], f"{path} :: jobs.{job_id} :: {label}")
+
+                  if errors:
+                      print("Workflow validation failed:", file=sys.stderr)
+                      for err in errors:
+                          print(f"  - {err}", file=sys.stderr)
+                      sys.exit(1)
+
+                  print(f"Workflow validation passed: {len(files)} file(s), {checked} external action ref(s) SHA-pinned.")
+                  PY
+
+            - name: Detect changed components
+              id: changes
+              shell: bash
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  BASE_REF: ${{ github.base_ref }}
+                  BEFORE_SHA: ${{ github.event.before }}
+                  CURRENT_SHA: ${{ github.sha }}
+              run: |
+                  set -euo pipefail
+
+                  RUN_ALL=false
+                  CHANGED=""
+
+                  if [[ -n "${DRY_RUN_FILES+x}" ]]; then
+                      CHANGED="${DRY_RUN_FILES}"
+                      if [[ -z "${CHANGED//[[:space:]]/}" ]]; then
+                          RUN_ALL=true
+                      fi
+                  elif [[ "${EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+                      RUN_ALL=true
+                  elif [[ "${EVENT_NAME:-}" == "pull_request" && -n "${BASE_REF:-}" ]]; then
+                      if ! git rev-parse --verify "origin/${BASE_REF}" >/dev/null 2>&1; then
+                          git fetch --no-tags --depth=0 origin "${BASE_REF}"
+                      fi
+                      BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
+                      CHANGED=$(git diff --name-only "${BASE}..HEAD")
+                      if [[ -z "${CHANGED//[[:space:]]/}" ]]; then
+                          RUN_ALL=true
+                      fi
+                  elif [[ -n "${BEFORE_SHA:-}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+                      CHANGED=$(git diff --name-only "${BEFORE_SHA}..${CURRENT_SHA:-HEAD}")
+                      if [[ -z "${CHANGED//[[:space:]]/}" ]]; then
+                          RUN_ALL=true
+                      fi
+                  else
+                      RUN_ALL=true
+                  fi
+
+                  run_ts=false
+                  run_build=false
+                  run_storybook=false
+                  run_e2e=false
+
+                  if [[ "${RUN_ALL}" == "true" ]]; then
+                      run_ts=true
+                      run_build=true
+                      run_storybook=true
+                      run_e2e=true
+                      echo "Fallback / manual run: enabling all CI jobs."
+                  else
+                      echo "Changed files:"
+                      echo "${CHANGED}"
+                      while IFS= read -r f; do
+                          [[ -z "${f}" ]] && continue
+                          case "${f}" in
+                              # Workflow-only, docs, rules, hooks, and metadata-only files
+                              .github/workflows/*|docs/*|*.md|**/*.md|.agent/*|.agents/*|.claude/*|.githooks/*|.gitignore|.prettierignore|.antigravityignore|.deepsource.toml|LICENSE|LICENSE.*)
+                                  ;;
+                              # Storybook-only files
+                              app/.storybook/*|*.stories.ts|*.stories.tsx|*.stories.spec.ts)
+                                  run_ts=true
+                                  run_storybook=true
+                                  ;;
+                              # E2E-only files
+                              e2e/*|*playwright.config.ts)
+                                  run_ts=true
+                                  run_e2e=true
+                                  ;;
+                              # Unit-test-only files
+                              *.spec.ts|*.test.ts|test-setup.ts|vitest-base.config.ts)
+                                  run_ts=true
+                                  ;;
+                              # Local port/lint/format/Makefile tooling
+                              ports.json|scripts/verify-ports.mjs|eslint.config.mjs|.prettierrc|Makefile)
+                                  run_ts=true
+                                  ;;
+                              # Root build/deps/infra/deployable config and app runtime files
+                              package.json|package-lock.json|angular.json|firebase.json|.firebaserc|tsconfig.json|tsconfig.base.json|scripts/write-bug-smasher-config.mjs|app/*)
+                                  run_ts=true
+                                  run_build=true
+                                  run_storybook=true
+                                  run_e2e=true
+                                  ;;
+                              # Safe default for any other unclassified file
+                              *)
+                                  run_ts=true
+                                  ;;
+                          esac
+                      done <<< "${CHANGED}"
+                  fi
+
+                  {
+                      echo "run_ts=${run_ts}"
+                      echo "run_build=${run_build}"
+                      echo "run_storybook=${run_storybook}"
+                      echo "run_e2e=${run_e2e}"
+                  } >> "${GITHUB_OUTPUT}"
+
+                  echo "Summary: run_ts=${run_ts} run_build=${run_build} run_storybook=${run_storybook} run_e2e=${run_e2e}"
+
+    ts-verify:
+        name: TypeScript Lint, Typecheck, Test & Build
+        needs: [detect]
+        if: needs.detect.outputs.run_ts == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - name: Setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
               with:
                   node-version: '24'
                   cache: 'npm'
 
             - name: Install dependencies
-              run: make install
+              run: npm ci --force
 
-            - name: Build project
-              run: npm run build
-              continue-on-error: false
+            - name: Verify ports
+              run: node scripts/verify-ports.mjs
 
-            - name: Run typecheck
-              run: make typecheck
-
-            - name: Run all linters
+            - name: Run linter
               run: npx eslint .
 
-            - name: Run all tests with coverage
+            - name: Run typecheck
+              run: npm run typecheck
+
+            - name: Check formatting
+              run: npm run format-check
+
+            - name: Run unit & Storybook interaction tests with coverage
               run: npm run test -- --coverage
 
-            - name: Install Playwright Browsers
-              run: npx playwright install --with-deps chromium
-
-            - name: Build Storybook
-              run: npm run build-storybook
-
-            - name: Run Storybook tests
-              run: |
-                  python3 -m http.server 6006 --directory dist/app/storybook &
-                  for i in {1..30}; do curl -I http://127.0.0.1:6006 && break || sleep 1; done
-                  npm run test-storybook
-
-            - name: Report Coverage to DeepSource
-              if: always()
-              uses: deepsourcelabs/test-coverage-action@master
+            - name: Report coverage to DeepSource
+              if: ${{ always() && secrets.DEEPSOURCE_DSN != '' && hashFiles('coverage/app/clover.xml') != '' }}
+              uses: deepsourcelabs/test-coverage-action@4284bb73a04adb39faaa6bfcc2d0e3dd137ffed7 # master
               with:
                   key: javascript
                   coverage-file: coverage/app/clover.xml
                   dsn: ${{ secrets.DEEPSOURCE_DSN }}
 
-            - name: Check formatting
-              run: make format-check
+            - name: Build production web app
+              if: needs.detect.outputs.run_build == 'true'
+              run: npm run build
+
+            - name: Upload built web artifact for E2E
+              if: needs.detect.outputs.run_build == 'true' && needs.detect.outputs.run_e2e == 'true'
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: web-dist
+                  path: dist/app
+                  retention-days: 1
+
+    storybook:
+        name: Storybook Build & Interaction Tests
+        needs: [detect, ts-verify]
+        if: always() && !cancelled() && needs.detect.outputs.run_storybook == 'true' && (needs.ts-verify.result == 'success' || needs.ts-verify.result == 'skipped')
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+              with:
+                  node-version: '24'
+                  cache: 'npm'
+
+            - name: Install dependencies
+              run: npm ci --force
+
+            - name: Cache Playwright Chromium
+              id: pw-cache
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+            - name: Install Playwright Chromium and system deps
+              if: steps.pw-cache.outputs.cache-hit != 'true'
+              run: npx playwright install --with-deps chromium
+
+            - name: Install Playwright system deps (cache hit)
+              if: steps.pw-cache.outputs.cache-hit == 'true'
+              run: npx playwright install-deps chromium
+
+            - name: Build Storybook
+              run: npm run build-storybook
+
+            - name: Run Storybook tests
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  python3 -m http.server 6006 --directory dist/app/storybook >/tmp/storybook-server.log 2>&1 &
+                  SERVER_PID=$!
+                  trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
+                  for i in $(seq 1 30); do
+                      if curl -fsS http://127.0.0.1:6006 >/dev/null; then
+                          break
+                      fi
+                      sleep 1
+                  done
+                  npm run test-storybook
+
+    e2e:
+        name: End-to-End Tests (Headless Chrome)
+        needs: [detect, ts-verify]
+        if: always() && !cancelled() && needs.detect.outputs.run_e2e == 'true' && (needs.ts-verify.result == 'success' || needs.ts-verify.result == 'skipped')
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+              with:
+                  node-version: '24'
+                  cache: 'npm'
+
+            - name: Install dependencies
+              run: npm ci --force
+
+            - name: Download built web artifact
+              if: needs.detect.outputs.run_build == 'true' && needs.ts-verify.result == 'success'
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+              with:
+                  name: web-dist
+                  path: dist/app
+
+            - name: Build web app (fallback)
+              if: needs.detect.outputs.run_build == 'true' && needs.ts-verify.result != 'success'
+              run: npm run build
+
+            - name: Cache Playwright Chromium
+              id: pw-cache
+              uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+            - name: Install Playwright Chromium and system deps
+              if: steps.pw-cache.outputs.cache-hit != 'true'
+              run: npx playwright install --with-deps chromium
+
+            - name: Install Playwright system deps (cache hit)
+              if: steps.pw-cache.outputs.cache-hit == 'true'
+              run: npx playwright install-deps chromium
+
+            - name: Run headless Chrome E2E tests
+              run: AGENT=1 npx playwright test -c e2e/playwright.config.ts --project=chrome
+
+    ci-gate:
+        name: CI Gate
+        needs: [detect, ts-verify, storybook, e2e]
+        if: always()
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        env:
+            DETECT_RESULT: ${{ needs.detect.result }}
+            TS_RESULT: ${{ needs.ts-verify.result }}
+            STORYBOOK_RESULT: ${{ needs.storybook.result }}
+            E2E_RESULT: ${{ needs.e2e.result }}
+        steps:
+            - name: Evaluate CI job outcomes
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  echo "detect=${DETECT_RESULT}"
+                  echo "ts-verify=${TS_RESULT}"
+                  echo "storybook=${STORYBOOK_RESULT}"
+                  echo "e2e=${E2E_RESULT}"
+
+                  if [[ "${DETECT_RESULT}" != "success" ]]; then
+                      echo "::error::detect job did not succeed (result=${DETECT_RESULT})."
+                      exit 1
+                  fi
+
+                  for pair in "ts-verify:${TS_RESULT}" "storybook:${STORYBOOK_RESULT}" "e2e:${E2E_RESULT}"; do
+                      job="${pair%%:*}"
+                      res="${pair#*:}"
+                      if [[ "${res}" != "success" && "${res}" != "skipped" ]]; then
+                          echo "::error::Job '${job}' failed or was cancelled (result=${res})."
+                          exit 1
+                      fi
+                  done
+
+                  echo "All required CI jobs succeeded or were cleanly skipped."
