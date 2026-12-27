@@ -210,6 +210,8 @@ jobs:
         if: needs.detect.outputs.run_ts == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 20
+        env:
+            DEEPSOURCE_DSN: ${{ secrets.DEEPSOURCE_DSN }}
         steps:
             - name: Checkout code
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -239,7 +241,7 @@ jobs:
               run: npm run test -- --coverage
 
             - name: Report coverage to DeepSource
-              if: ${{ always() && secrets.DEEPSOURCE_DSN != '' && hashFiles('coverage/app/clover.xml') != '' }}
+              if: always() && env.DEEPSOURCE_DSN != '' && hashFiles('coverage/app/clover.xml') != ''
               uses: deepsourcelabs/test-coverage-action@4284bb73a04adb39faaa6bfcc2d0e3dd137ffed7 # master
               with:
                   key: javascript
